@@ -280,6 +280,8 @@ export interface BotOptions {
   pairing?: PairingOptions
   /** Jangan cetak QR / kode / pesan ke terminal. Default: false. */
   silent?: boolean
+  /** Tampilkan banner saat `bot.connect()`. Default: true (ikut dimatikan oleh `silent`). */
+  banner?: boolean
   cooldownMs?: number
   autoReconnect?: boolean
   maxReconnectAttempts?: number
@@ -310,6 +312,7 @@ export interface ResolvedBotOptions {
     readonly phoneNumber?: string
   }
   readonly silent: boolean
+  readonly banner: boolean
   readonly cooldownMs: number
   readonly autoReconnect: boolean
   readonly maxReconnectAttempts: number

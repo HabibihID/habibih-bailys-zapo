@@ -26,6 +26,29 @@ npm install habibih-bailys-zapo
 npm install github:HabibihID/habibih-bailys-zapo
 ```
 
+## Banner terminal
+
+Saat `npm install`, proyek ini menampilkan banner kecil (bisa dimatikan dengan `HABIBIH_NO_BANNER=1` atau `CI=1`). Saat `bot.connect()`, banner juga tampil di terminal:
+
+```text
+╭────────────────────────────────────────────────────╮
+│   /\_/\   HABIBIH BAILYS ZAPO ✦                    │
+│  ( o.o )  WhatsApp Bot Framework                   │
+│   > ^ <   powered by Habibih Official · v0.1.0     │
+╰────────────────────────────────────────────────────╯
+```
+
+Matikan lewat opsi `banner: false` atau `silent: true`. Untuk mencetak banner sendiri (mis. di CLI buatanmu):
+
+```js
+import { printBanner, renderBanner } from 'habibih-bailys-zapo'
+
+printBanner()                 // langsung ke stdout
+const teks = renderBanner()   // ambil string-nya saja
+```
+
+Warna ANSI otomatis mati bila `NO_COLOR` diisi, `TERM=dumb`, atau output bukan TTY. Di repo ini, `npm start` menjalankan `examples/basic.js` dengan banner yang sama.
+
 ## Mulai cepat
 
 ### ESM (`"type": "module"` atau file `.mjs`)
@@ -355,7 +378,8 @@ Untuk mem-follow saluran lain secara manual: `await bot.followChannel('120363...
 | `pairing.phoneNumber` | — | Bila diisi: mode pairing code (nomor dinormalkan ke digit). |
 | `pairing.showQR` | `true` bila tanpa `phoneNumber` | Render QR di terminal. |
 | `pairing.showCode` | `true` | Cetak kode pairing di terminal. |
-| `silent` | `false` | Jangan cetak QR / kode ke terminal. |
+| `silent` | `false` | Jangan cetak banner, QR, maupun kode ke terminal. |
+| `banner` | `true` | Tampilkan banner saat `bot.connect()` (ikut dimatikan oleh `silent`). |
 | `cooldownMs` | `3000` | Cooldown global per perintah per pengguna. |
 | `autoReconnect` | `true` | Reconnect otomatis saat koneksi putus. |
 | `maxReconnectAttempts` | `10` | Batas percobaan reconnect. |
@@ -435,6 +459,13 @@ node examples/basic.js                                # QR di terminal
 ```
 
 ## Pengembangan
+
+```bash
+npm install   # dependency + banner
+npm run build # ESM/CJS + types
+npm test      # vitest
+npm start     # contoh bot (butuh login WhatsApp)
+```
 
 ```bash
 npm install

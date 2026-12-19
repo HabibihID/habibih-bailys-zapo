@@ -17,6 +17,7 @@ import {
   type WaSendMessageOptions,
   type WaStore
 } from 'zapo-js'
+import { printBanner } from './banner.js'
 import { BotContextImpl } from './context.js'
 import { loadPluginDirectory } from './plugins.js'
 import { createDefaultStore, DEFAULT_AUTH_PATH } from './store.js'
@@ -134,6 +135,7 @@ function resolveOptions(options: BotOptions): ResolvedBotOptions {
       showCode: options.pairing?.showCode ?? true
     },
     silent: options.silent ?? false,
+    banner: options.banner ?? true,
     cooldownMs: options.cooldownMs ?? 3_000,
     autoReconnect: options.autoReconnect ?? true,
     maxReconnectAttempts: options.maxReconnectAttempts ?? 10,
@@ -387,6 +389,7 @@ export class ZapoBot {
 
   async connect(): Promise<void> {
     this.stopped = false
+    if (!this.options.silent && this.options.banner) printBanner()
     try {
       await this.client.connect()
     } catch (error) {

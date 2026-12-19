@@ -1,5 +1,7 @@
 // Core bot
 export { createBot, ZapoBot } from './bot.js'
+export { printBanner, renderBanner, VERSION } from './banner.js'
+export type { BannerOptions } from './banner.js'
 
 // Context & helpers
 export { BotContextImpl } from './context.js'

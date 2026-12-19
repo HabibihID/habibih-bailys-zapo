@@ -322,6 +322,27 @@ describe('reconnect otomatis', () => {
     expect(fake.connectCalls).toBe(0)
   })
 
+  it('connect() menampilkan banner kecuali silent atau banner: false', async () => {
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+    const plain = setup({ silent: false })
+    await plain.bot.connect()
+    expect(write.mock.calls.map((call) => String(call[0])).join('')).toContain('HABIBIH BAILYS ZAPO')
+
+    write.mockClear()
+    const disabled = setup({ silent: false, banner: false })
+    await disabled.bot.connect()
+    expect(write.mock.calls.map((call) => String(call[0])).join('')).not.toContain(
+      'HABIBIH BAILYS ZAPO'
+    )
+
+    write.mockClear()
+    const silent = setup({ silent: true })
+    await silent.bot.connect()
+    expect(write.mock.calls.map((call) => String(call[0])).join('')).not.toContain(
+      'HABIBIH BAILYS ZAPO'
+    )
+  })
+
   it('connect() meneruskan error dan bisa dipanggil lagi setelah stop()', async () => {
     const { fake, bot } = setup()
     const errors: string[] = []
