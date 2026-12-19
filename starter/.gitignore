@@ -1,6 +1,5 @@
 node_modules/
 .auth/
 downloads/
-.env
 *.log
 .DS_Store

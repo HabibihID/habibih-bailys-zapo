@@ -50,7 +50,6 @@
   },
   "dependencies": {
     "@zapo-js/store-sqlite": "^1.5.0",
-    "better-sqlite3": "^13.2.0",
     "qrcode-terminal": "^0.12.0",
     "wa-store-migrate": "^0.1.2",
     "zapo-js": "^1.14.0"
@@ -71,5 +70,8 @@
   "homepage": "https://github.com/HabibihID/habibih-bailys-zapo#readme",
   "bugs": {
     "url": "https://github.com/HabibihID/habibih-bailys-zapo/issues"
+  },
+  "optionalDependencies": {
+    "better-sqlite3": "^13.2.0"
   }
 }

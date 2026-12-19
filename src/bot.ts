@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import * as qrcode from 'qrcode-terminal'
+import qrcodeTerminal from 'qrcode-terminal'
 import {
   ConsoleLogger,
   WaClient,
@@ -529,7 +529,7 @@ export class ZapoBot {
       if (this.options.pairing.phoneNumber) return
       if (this.options.pairing.showQR && !this.options.silent) {
         console.log('\nScan QR berikut di WhatsApp → Perangkat Tertaut → Tautkan Perangkat:\n')
-        qrcode.generate(qr, { small: true })
+        qrcodeTerminal.generate(qr, { small: true })
         console.log(`QR berlaku ±${Math.ceil(ttlMs / 1000)} detik\n`)
       }
     })

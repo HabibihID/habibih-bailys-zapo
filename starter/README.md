@@ -1,53 +1,96 @@
 # Starter Bot WhatsApp — habibih-bailys-zapo
 
-Starter lengkap siap pakai. Semua pengaturan ada di **`settings.js`** (atau `.env`), bukan di kode.
+Starter lengkap siap pakai. **Semua pengaturan ada di satu file: `settings.js`.**
+Tidak perlu `.env`, tidak perlu edit kode.
+
+## 0. Persyaratan
+
+- **Node.js 20.9+** (disarankan Node 22+ karena memakai `node:sqlite` bawaan)
+- `git` (untuk menarik dependency dari GitHub)
+- Di VPS Debian/Ubuntu, siapkan dulu: `apt install -y git build-essential python3`
+
+> `better-sqlite3` bersifat opsional. Kalau gagal dikompilasi (misalnya tanpa `make`/`g++`),
+> instalasi tetap lanjut dan bot memakai SQLite bawaan Node — tidak crash.
 
 ## 1. Instalasi
 
 ```bash
-cd starter
+git clone --depth 1 https://github.com/HabibihID/habibih-bailys-zapo.git
+cd habibih-bailys-zapo/starter
 npm install
-cp .env.example .env
 ```
 
-Edit `settings.js` **atau** `.env`:
+Kalau folder `starter/` sudah ada di panel/VPS:
+
+```bash
+cd starter
+npm install
+```
+
+## 2. Setting (hanya `settings.js`)
+
+Buka `settings.js`, ubah bagian atas saja:
 
 ```js
-// settings.js
-export const settings = {
+const settings = {
   botName: 'Bot Habibih',
-  phoneNumber: '628123456789',
-  owner: ['628123456789'],
-  mode: 'both',            // 'private' | 'group' | 'both'
+  phoneNumber: '628123456789',   // nomor BOT kamu
+  owner: ['628123456789'],       // nomor kamu (boleh lebih dari satu)
+
   login: {
-    method: 'pairing',     // 'qr' | 'pairing'
-    phoneNumber: '628123456789'
-  }
+    method: 'pairing',           // 'pairing' = pakai kode, 'qr' = scan QR
+    showCode: true,
+    showQR: false,
+    phoneNumber: ''              // kosong = pakai phoneNumber di atas
+  },
+
+  mode: 'both'                   // 'private' | 'group' | 'both'
 }
 ```
 
-Atau lewat `.env`:
+Contoh lain yang sering diubah:
 
-```env
-BOT_NAME=Bot Habibih
-BOT_NUMBER=628123456789
-OWNER_NUMBER=628123456789
-BOT_MODE=both
-LOGIN_METHOD=pairing
+```js
+  prefix: ['.'],                 // awalan perintah, boleh ['.', '!']
+  cooldownMs: 3000,              // jeda antar perintah
+  allowedGroups: [],             // [] = semua grup
+  allowedUsers: [],              // [] = semua nomor
+  followChannel: true,           // ikut saluran WhatsApp resmi
+
+  features: {
+    antiLink: false,
+    antiSpam: false,
+    welcome: false,
+    goodbye: false
+  },
+
+  messages: {
+    welcome: 'Selamat datang, @user! 👋',
+    goodbye: 'Sampai jumpa, @user! 👋'
+  }
 ```
 
-## 2. Menjalankan
+Semua opsi sudah diberi komentar penjelasan langsung di `settings.js`.
+
+### Metode login
+
+| `login.method` | Yang terjadi |
+| --- | --- |
+| `'pairing'` | Bot minta kode 8 karakter. Masukkan di WhatsApp → **Perangkat Tertaut → Tautkan dengan nomor telepon**. Butuh `phoneNumber` terisi. |
+| `'qr'` | QR muncul di terminal, scan lewat WhatsApp → **Perangkat Tertaut → Tautkan perangkat**. |
+
+Kalau `method: 'pairing'` tapi nomor bot belum diisi, bot memberi peringatan lalu memakai QR agar tidak crash.
+
+Sesi tersimpan di `.auth/state.sqlite`. Hapus file itu untuk login ulang.
+
+## 3. Menjalankan
 
 ```bash
 npm start       # produksi
 npm run dev     # auto-reload saat file berubah
 ```
 
-- **Login QR**: `LOGIN_METHOD=qr` (default), scan QR di terminal.
-- **Login pairing**: `LOGIN_METHOD=pairing` + `BOT_NUMBER` terisi, lalu masukkan kode 8 karakter di WhatsApp → Perangkat Tertaut → Tautkan dengan nomor telepon.
-- Sesi tersimpan di `.auth/state.sqlite`. Hapus file itu untuk login ulang.
-
-## 3. Mode bot
+## 4. Mode bot
 
 | Mode | Perilaku |
 | --- | --- |
@@ -55,13 +98,9 @@ npm run dev     # auto-reload saat file berubah
 | `group` | Hanya merespons grup. |
 | `both` | Keduanya. |
 
-Tambahan:
+Tambahan: `allowedGroups`, `allowedUsers`, `replyBlocked`.
 
-- `ALLOWED_GROUPS` — daftar putih grup (pisahkan koma). Kosong = semua grup.
-- `ALLOWED_USERS` — daftar putih nomor. Kosong = semua nomor.
-- `REPLY_BLOCKED=true` — balas pesan yang diblokir.
-
-## 4. Fitur yang sudah ada
+## 5. Fitur yang sudah ada
 
 - Perintah bawaan: `.ping`, `.menu`, `.owner`
 - Info: `.id`, `.groupid`, `.waktu`, `.runtime`
@@ -74,7 +113,7 @@ Tambahan:
 - Reconnect otomatis + banner terminal
 - Graceful shutdown saat `Ctrl+C` / `SIGTERM`
 
-## 5. Menambah plugin
+## 6. Menambah plugin
 
 Buat file baru di `plugins/`, contoh `plugins/halo.js`:
 
@@ -98,7 +137,7 @@ export default definePlugin({
 
 Plugin dimuat otomatis saat start. File yang diawali `_` atau `.` diabaikan.
 
-## 6. Tombol Native Flow
+## 7. Tombol Native Flow
 
 ```js
 await ctx.replyButtons({
@@ -113,7 +152,7 @@ await ctx.replyButtons({
 
 ID tombol yang sama dengan nama perintah akan otomatis menjalankan perintah tersebut.
 
-## 7. Deploy
+## 8. Deploy
 
 PM2:
 

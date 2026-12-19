@@ -1,8 +1,8 @@
 // ============================================================================
 //  index.js — Entry point bot
 // ----------------------------------------------------------------------------
-//  Jalankan: npm start
-//  Semua konfigurasi ada di settings.js, bukan di file ini.
+//  Cukup jalankan: npm start
+//  Semua pengaturan ada di settings.js — tidak perlu edit file ini.
 // ============================================================================
 
 import { resolve } from 'node:path'
@@ -12,11 +12,20 @@ import { attachEvents } from './lib/events.js'
 import { createGuard } from './lib/guard.js'
 import { logger } from './lib/logger.js'
 
-const pairingNumber = String(settings.login.phoneNumber ?? '').replace(/\D+/g, '')
-const usePairing = settings.login.method === 'pairing' && pairingNumber.length >= 6
+function normalizeNumber(input) {
+  const digits = String(input ?? '').replace(/\D+/g, '')
+  return digits.length >= 8 ? digits : ''
+}
 
-if (settings.login.method === 'pairing' && !usePairing) {
-  logger.warn('LOGIN_METHOD=pairing tetapi BOT_NUMBER kosong; fallback ke QR')
+// Nomor untuk pairing: pakai login.phoneNumber, kalau kosong pakai phoneNumber.
+const requestedPairing = settings.login.method === 'pairing'
+const pairingNumber = normalizeNumber(settings.login.phoneNumber) || normalizeNumber(settings.phoneNumber)
+
+if (requestedPairing && !pairingNumber) {
+  logger.warn(
+    'Metode login "pairing" butuh nomor bot. Isi phoneNumber di settings.js lalu jalankan ulang. Sementara memakai QR.',
+    { phoneNumber: settings.phoneNumber || '(kosong)' }
+  )
 }
 
 const bot = createBot({
@@ -28,9 +37,18 @@ const bot = createBot({
   sessionId: settings.sessionId,
   authPath: resolve(settings.authPath),
   logger,
-  pairing: usePairing
-    ? { phoneNumber: pairingNumber, showQR: false, showCode: true }
-    : { showQR: true, showCode: false },
+  // Login hanya dianggap pairing kalau metodenya pairing DAN nomor valid.
+  pairing: requestedPairing && pairingNumber
+    ? {
+        phoneNumber: pairingNumber,
+        showQR: Boolean(settings.login.showQR),
+        showCode: settings.login.showCode !== false
+      }
+    : {
+        // Fallback ke QR: pastikan QR tetap ditampilkan walau showQR=false.
+        showQR: true,
+        showCode: false
+      },
   silent: settings.silent,
   banner: settings.banner,
   cooldownMs: Number.isFinite(settings.cooldownMs) ? settings.cooldownMs : 3000,
@@ -64,7 +82,7 @@ attachEvents(bot, settings)
 logger.info('memulai bot', {
   name: settings.botName,
   mode: settings.mode,
-  login: usePairing ? 'pairing' : 'qr',
+  login: requestedPairing && pairingNumber ? 'pairing' : 'qr',
   plugins: bot.plugins.length,
   commands: bot.commands.length
 })

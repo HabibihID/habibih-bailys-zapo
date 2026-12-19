@@ -1,113 +1,149 @@
 // ============================================================================
-//  settings.js — Pusat konfigurasi bot
+//  settings.js — CUKUP UBAH DI FILE INI
 // ----------------------------------------------------------------------------
-//  Semua yang biasanya kamu ubah ada di sini. Jangan hardcode di file lain.
-//  Nilai bisa juga diisi lewat environment variable (lihat .env.example).
+//  1. Isi BOT_NUMBER dengan nomor WhatsApp bot kamu (format 628xxx, tanpa +).
+//  2. Isi OWNER_NUMBER dengan nomor kamu.
+//  3. Pilih metode login: 'pairing' (pakai kode) atau 'qr' (scan QR).
+//  4. Simpan, lalu jalankan: npm start
+//
+//  Tidak perlu edit file lain. Semua di sini.
 // ============================================================================
 
-import { loadEnv } from './lib/env.js'
+const settings = {
+  // ── 1. IDENTITAS BOT ─────────────────────────────────────────────────────
 
-loadEnv()
+  /** Nama bot yang tampil di menu dan log. */
+  botName: 'Bot Habibih',
 
-const bool = (value, fallback = false) => {
-  if (value === undefined || value === null || value === '') return fallback
-  return ['1', 'true', 'yes', 'y', 'on'].includes(String(value).trim().toLowerCase())
-}
+  /**
+   * Nomor WhatsApp BOT kamu (bukan nomor kamu).
+   * Format: 62 + nomor tanpa 0 di depan, tanpa + dan tanpa spasi.
+   * Contoh: 628123456789
+   */
+  phoneNumber: '62xxxxxxxxxx',
 
-const list = (value) => {
-  if (value === undefined || value === null || value === '') return []
-  if (Array.isArray(value)) return value
-  return String(value)
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean)
-}
+  /**
+   * Nomor owner bot. Boleh lebih dari satu: ['628111', '628222'].
+   * Nomor ini otomatis dianggap owner (bisa pakai perintah owner).
+   */
+  owner: ['628xxxxxxxxxx'],
 
-/** Mode bot: 'private' (hanya chat pribadi), 'group' (hanya grup), 'both'. */
-const MODES = new Set(['private', 'group', 'both'])
+  /** Kode negara default untuk perintah .add (tanpa awalan 0). */
+  defaultCountryCode: '62',
 
-function resolveMode(raw) {
-  const mode = String(raw ?? 'both').trim().toLowerCase()
-  return MODES.has(mode) ? mode : 'both'
-}
+  // ── 2. LOGIN ─────────────────────────────────────────────────────────────
 
-/** Metode login: 'qr' atau 'pairing'. */
-function resolveLogin(raw) {
-  const login = String(raw ?? 'qr').trim().toLowerCase()
-  return login === 'pairing' || login === 'code' ? 'pairing' : 'qr'
-}
-
-const login = resolveLogin(process.env.LOGIN_METHOD ?? 'qr')
-const phoneNumber = String(process.env.BOT_NUMBER ?? '').replace(/\D+/g, '')
-
-export const settings = {
-  // ── Identitas bot ────────────────────────────────────────────────────────
-  botName: process.env.BOT_NAME ?? 'Bot Habibih',
-  /** Nomor WhatsApp bot (wajib untuk login pairing). Contoh: 628123456789 */
-  phoneNumber,
-  owner: list(process.env.OWNER_NUMBER ?? '628123456789'),
-  defaultCountryCode: process.env.DEFAULT_COUNTRY_CODE ?? '62',
-
-  // ── Mode kerja ───────────────────────────────────────────────────────────
-  /** 'private' | 'group' | 'both' */
-  mode: resolveMode(process.env.BOT_MODE ?? 'both'),
-  /** Abaikan pesan dari grup yang tidak ada di daftar putih (kosong = semua grup). */
-  allowedGroups: list(process.env.ALLOWED_GROUPS),
-  /** Abaikan pesan dari nomor yang tidak ada di daftar putih (kosong = semua). */
-  allowedUsers: list(process.env.ALLOWED_USERS),
-  /** Balas pesan dari nomor/grup yang tidak diizinkan? */
-  replyBlocked: bool(process.env.REPLY_BLOCKED, false),
-
-  // ── Login ────────────────────────────────────────────────────────────────
   login: {
-    method: login, // 'qr' | 'pairing'
-    showQR: login === 'qr',
-    showCode: login === 'pairing',
-    /** Nomor untuk pairing code. Default memakai phoneNumber di atas. */
-    phoneNumber
+    /**
+     * 'pairing' = masuk pakai 8 karakter kode (tanpa scan QR).
+     * 'qr'      = masuk dengan scan QR di terminal.
+     */
+    method: 'pairing',
+    /** Tampilkan kode pairing di terminal? */
+    showCode: true,
+    /** Tampilkan QR di terminal? (set false kalau pakai pairing) */
+    showQR: false,
+    /**
+     * Nomor yang dipakai untuk minta kode pairing.
+     * Kosongkan ('') untuk memakai phoneNumber di atas.
+     */
+    phoneNumber: ''
   },
 
-  // ── Perilaku bot ─────────────────────────────────────────────────────────
-  prefix: list(process.env.PREFIX ?? '.').length ? list(process.env.PREFIX ?? '.') : ['.'],
-  allowWithoutPrefix: bool(process.env.ALLOW_WITHOUT_PREFIX, false),
-  cooldownMs: Number(process.env.COOLDOWN_MS ?? 3000),
-  autoReconnect: bool(process.env.AUTO_RECONNECT, true),
-  maxReconnectAttempts: Number(process.env.MAX_RECONNECT_ATTEMPTS ?? 10),
-  readReceipts: bool(process.env.READ_RECEIPTS, true),
-  typingIndicator: bool(process.env.TYPING_INDICATOR, true),
-  onUnknownCommand: process.env.ON_UNKNOWN_COMMAND === 'ignore' ? 'ignore' : 'reply',
-  replyOnError: bool(process.env.REPLY_ON_ERROR, true),
-  silent: bool(process.env.SILENT, false),
-  banner: bool(process.env.BANNER, true),
+  // ── 3. MODE KERJA ────────────────────────────────────────────────────────
 
-  // ── Sesi ─────────────────────────────────────────────────────────────────
-  sessionId: process.env.SESSION_ID ?? 'default',
-  authPath: process.env.AUTH_PATH ?? './.auth/state.sqlite',
+  /** 'private' = hanya chat pribadi | 'group' = hanya grup | 'both' = dua-duanya */
+  mode: 'both',
 
-  // ── Saluran WhatsApp (opsional) ──────────────────────────────────────────
-  /** false untuk menonaktifkan auto-follow. */
-  followChannel: bool(process.env.FOLLOW_CHANNEL, true) ? undefined : false,
+  /**
+   * Daftar putih grup. Kosong [] = semua grup boleh.
+   * Contoh: ['1203630xxxxxx@g.us']
+   */
+  allowedGroups: [],
 
-  // ── Fitur ────────────────────────────────────────────────────────────────
+  /**
+   * Daftar putih nomor. Kosong [] = semua nomor boleh.
+   * Contoh: ['628111', '628222']
+   */
+  allowedUsers: [],
+
+  /** true = balas pesan dari yang diblokir/di luar daftar putih. */
+  replyBlocked: false,
+
+  // ── 4. PERILAKU BOT ──────────────────────────────────────────────────────
+
+  /** Awalan perintah. Boleh lebih dari satu: ['.', '!'] */
+  prefix: ['.'],
+
+  /** true = pesan tanpa awalan juga dibaca sebagai perintah. */
+  allowWithoutPrefix: false,
+
+  /** Jeda minimal antar perintah dari user yang sama (milidetik). */
+  cooldownMs: 3000,
+
+  /** Sambung ulang otomatis kalau koneksi putus. */
+  autoReconnect: true,
+  maxReconnectAttempts: 10,
+
+  /** Tandai pesan dibaca otomatis. */
+  readReceipts: true,
+
+  /** Tampilkan status "sedang mengetik". */
+  typingIndicator: true,
+
+  /** Kalau user mengetik perintah tak dikenal: 'reply' = balas, 'ignore' = diam. */
+  onUnknownCommand: 'reply',
+
+  /** Balas pesan kalau perintah error. */
+  replyOnError: true,
+
+  /** Sembunyikan banner saat start. */
+  silent: false,
+  banner: true,
+
+  // ── 5. SESI (biarkan default) ────────────────────────────────────────────
+
+  /** ID sesi. Ganti kalau mau bot lain dengan sesi berbeda. */
+  sessionId: 'default',
+
+  /** Lokasi file sesi. Hapus file ini untuk login ulang. */
+  authPath: './.auth/state.sqlite',
+
+  // ── 6. SALURAN WHATSAPP ──────────────────────────────────────────────────
+
+  /** true = ikut (follow) saluran WhatsApp resmi secara otomatis. */
+  followChannel: true,
+
+  // ── 7. FITUR ─────────────────────────────────────────────────────────────
+
   features: {
-    antiLink: bool(process.env.FEATURE_ANTILINK, false),
-    antiSpam: bool(process.env.FEATURE_ANTISPAM, false),
-    autoRead: bool(process.env.FEATURE_AUTOREAD, false),
-    welcome: bool(process.env.FEATURE_WELCOME, false),
-    goodbye: bool(process.env.FEATURE_GOODBYE, false)
+    /** Hapus + tegur pesan berisi link di grup. */
+    antiLink: false,
+    /** Batasi spam (maks 3 pesan / 5 detik). */
+    antiSpam: false,
+    /** Tandai pesan dibaca otomatis. */
+    autoRead: false,
+    /** Pesan sambutan saat anggota baru masuk grup. */
+    welcome: false,
+    /** Pesan perpisahan saat anggota keluar grup. */
+    goodbye: false
   },
 
-  // ── Teks kustom ──────────────────────────────────────────────────────────
+  // ── 8. TEKS PESAN (bisa kamu ubah) ───────────────────────────────────────
+
   messages: {
-    welcome: process.env.MSG_WELCOME ?? 'Selamat datang, @user! 👋',
-    goodbye: process.env.MSG_GOODBYE ?? 'Sampai jumpa, @user! 👋',
-    antiLink: process.env.MSG_ANTILINK ?? 'Link tidak diizinkan di grup ini.',
-    antiSpam: process.env.MSG_ANTISPAM ?? 'Jangan spam, tunggu sebentar ya.',
-    blocked: process.env.MSG_BLOCKED ?? 'Maaf, kamu tidak diizinkan memakai bot ini.'
+    welcome: 'Selamat datang, @user! 👋',
+    goodbye: 'Sampai jumpa, @user! 👋',
+    antiLink: 'Link tidak diizinkan di grup ini.',
+    antiSpam: 'Jangan spam, tunggu sebentar ya.',
+    blocked: 'Maaf, kamu tidak diizinkan memakai bot ini.'
   },
 
-  // ── Plugin ───────────────────────────────────────────────────────────────
-  pluginsDir: process.env.PLUGINS_DIR ?? './plugins'
+  // ── 9. PLUGIN (biarkan default) ──────────────────────────────────────────
+
+  /** Folder plugin lokal. Tambahkan file baru di ./plugins otomatis terbaca. */
+  pluginsDir: './plugins'
 }
 
+export { settings }
 export default settings

@@ -454,11 +454,10 @@ Butuh bot siap pakai tanpa menulis dari nol? Salin folder [`starter/`](starter/)
 cp -r starter bot-saya
 cd bot-saya
 npm install
-cp .env.example .env
 npm start
 ```
 
-Isi `settings.js` (atau `.env`): nama bot, nomor bot, owner, mode `private`/`group`/`both`, metode login `qr`/`pairing`, prefix, cooldown, anti-link, anti-spam, welcome/goodbye, dan lain-lain.
+Semua pengaturan ada di satu file: **`settings.js`** — nama bot, nomor bot, owner, mode `private`/`group`/`both`, metode login `qr`/`pairing` (`showCode`/`showQR`), prefix, cooldown, anti-link, anti-spam, welcome/goodbye, dan lain-lain. Tidak perlu `.env`.
 
 Starter sudah berisi `index.js`, guard mode/allowlist, logger, event handler, serta plugin `core`, `info`, `group`, `owner`, `tools`, dan `fun`. Panduan lengkapnya ada di [`starter/README.md`](starter/README.md).
 
