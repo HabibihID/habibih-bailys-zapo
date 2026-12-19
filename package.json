@@ -21,6 +21,7 @@
   "files": [
     "dist",
     "scripts",
+    "starter",
     "README.md",
     "LICENSE"
   ],

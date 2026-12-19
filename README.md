@@ -446,6 +446,22 @@ for (const loss of result.losses) console.warn(`[${loss.severity}] ${loss.domain
 
 Setelah itu jalankan bot seperti biasa dengan `authPath` dan `sessionId` yang sama — tidak perlu pairing ulang. Helper pendukung: `readBaileysMultiFile(dir)` dan `isBaileysAuthDir(dir)`.
 
+## Starter project lengkap
+
+Butuh bot siap pakai tanpa menulis dari nol? Salin folder [`starter/`](starter/) ke project baru:
+
+```bash
+cp -r starter bot-saya
+cd bot-saya
+npm install
+cp .env.example .env
+npm start
+```
+
+Isi `settings.js` (atau `.env`): nama bot, nomor bot, owner, mode `private`/`group`/`both`, metode login `qr`/`pairing`, prefix, cooldown, anti-link, anti-spam, welcome/goodbye, dan lain-lain.
+
+Starter sudah berisi `index.js`, guard mode/allowlist, logger, event handler, serta plugin `core`, `info`, `group`, `owner`, `tools`, dan `fun`. Panduan lengkapnya ada di [`starter/README.md`](starter/README.md).
+
 ## Contoh
 
 - [`examples/basic.js`](examples/basic.js) — bot lengkap: QR/pairing code, plugin otomatis, event, graceful shutdown.
