@@ -1,0 +1,71 @@
+{
+  "name": "habibih-bailys-zapo",
+  "version": "0.1.0",
+  "description": "Framework bot WhatsApp di atas Zapo dengan API bergaya Baileys: plugin, command router, tombol Native Flow, serta pairing QR & kode.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepare": "npm run build",
+    "prepublishOnly": "npm run typecheck && npm run test && npm run build"
+  },
+  "keywords": [
+    "whatsapp",
+    "bot",
+    "zapo",
+    "zapo-js",
+    "baileys",
+    "framework",
+    "native-flow",
+    "buttons"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "dependencies": {
+    "@zapo-js/store-sqlite": "^1.5.0",
+    "better-sqlite3": "^13.2.0",
+    "qrcode-terminal": "^0.12.0",
+    "wa-store-migrate": "^0.1.2",
+    "zapo-js": "^1.14.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.0.0",
+    "@types/qrcode-terminal": "^0.12.2",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.4"
+  },
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HabibihID/habibih-bailys-zapo.git"
+  },
+  "homepage": "https://github.com/HabibihID/habibih-bailys-zapo#readme",
+  "bugs": {
+    "url": "https://github.com/HabibihID/habibih-bailys-zapo/issues"
+  }
+}
