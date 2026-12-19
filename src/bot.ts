@@ -32,13 +32,22 @@ import type {
   RegisteredPlugin,
   ResolvedBotOptions
 } from './types.js'
-import { normalizePhoneNumber, resolveOwnerJids, stripDevice, toJid } from './util.js'
+import {
+  DEFAULT_FOLLOW_CHANNELS,
+  normalizePhoneNumber,
+  resolveChannelJids,
+  resolveOwnerJids,
+  stripDevice,
+  toChannelJid,
+  toJid
+} from './util.js'
 
 const BOT_EVENT_NAMES = new Set<string>([
   'ready',
   'qr',
   'pairing_code',
   'paired',
+  'channel_followed',
   'reconnect',
   'command',
   'command_error',
@@ -114,6 +123,9 @@ function resolveOptions(options: BotOptions): ResolvedBotOptions {
     prefix,
     allowWithoutPrefix: options.allowWithoutPrefix ?? false,
     owner: resolveOwnerJids(options.owner, defaultCountryCode),
+    followChannels: resolveChannelJids(
+      options.followChannel === undefined ? DEFAULT_FOLLOW_CHANNELS : options.followChannel
+    ),
     defaultCountryCode,
     botName: options.botName?.trim() || 'Zapo Bot',
     pairing: {
@@ -174,6 +186,8 @@ export class ZapoBot {
   private readonly ownerJids: ReadonlySet<string>
   private readonly cooldowns = new Map<string, number>()
   private readonly groupCache = new Map<string, { meta: WaGroupMetadata; expiresAt: number }>()
+  private readonly followedChannels = new Set<string>()
+  private readonly followInFlight = new Map<string, Promise<void>>()
 
   private stopped = false
   private reconnectTimer?: NodeJS.Timeout
@@ -433,6 +447,51 @@ export class ZapoBot {
     return [...out]
   }
 
+  /**
+   * Follow satu atau beberapa saluran WhatsApp (newsletter) dengan akun bot.
+   * Mengembalikan daftar JID saluran yang sudah di-follow. ID yang sudah
+   * di-follow sebelumnya tidak dikirim ulang ke server.
+   */
+  async followChannel(
+    channel: string | number | readonly (string | number)[]
+  ): Promise<string[]> {
+    const list: readonly (string | number)[] = Array.isArray(channel) ? channel : [channel]
+    const unique = [...new Set(list.map((item) => toChannelJid(item)))]
+    const followed: string[] = []
+    for (const jid of unique) {
+      await this.followOne(jid)
+      followed.push(jid)
+    }
+    return followed
+  }
+
+  private followOne(jid: string): Promise<void> {
+    if (this.followedChannels.has(jid)) return Promise.resolve()
+    const pending = this.followInFlight.get(jid)
+    if (pending) return pending
+    const task = (async () => {
+      try {
+        await this.client.newsletter.follow(jid)
+        this.followedChannels.add(jid)
+        this.emitCustom('channel_followed', { channelJid: jid })
+      } finally {
+        this.followInFlight.delete(jid)
+      }
+    })()
+    this.followInFlight.set(jid, task)
+    return task
+  }
+
+  private async followConfiguredChannels(): Promise<void> {
+    for (const jid of this.options.followChannels) {
+      try {
+        await this.followOne(jid)
+      } catch (error) {
+        this.reportError(error, { phase: 'follow_channel' })
+      }
+    }
+  }
+
   isOwner(...jids: readonly (string | undefined)[]): boolean {
     if (this.ownerJids.size === 0) return false
     for (const jid of jids) {
@@ -549,6 +608,7 @@ export class ZapoBot {
         isNewLogin: event.isNewLogin,
         meJid: credentials?.meJid ?? null
       })
+      if (this.options.followChannels.length > 0) void this.followConfiguredChannels()
       return
     }
 

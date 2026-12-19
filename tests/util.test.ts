@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DEFAULT_FOLLOW_CHANNELS,
   jidToPhone,
   jidUser,
   normalizePhoneNumber,
   resolveOwnerJids,
+  resolveChannelJids,
   sameJid,
   stripDevice,
+  toChannelJid,
   toJid
 } from '../src/util.js'
 
@@ -52,6 +55,39 @@ describe('util JID & nomor', () => {
     expect(sameJid('628123:1@s.whatsapp.net', '628123@s.whatsapp.net')).toBe(true)
     expect(sameJid('628123@s.whatsapp.net', '628124@s.whatsapp.net')).toBe(false)
     expect(sameJid(undefined, '628123@s.whatsapp.net')).toBe(false)
+  })
+
+  it('toChannelJid & resolveChannelJids menormalkan ID saluran WhatsApp', () => {
+    expect(toChannelJid('120363421412174731@newsletter')).toBe('120363421412174731@newsletter')
+    expect(toChannelJid(' 120363421412174731 ')).toBe('120363421412174731@newsletter')
+    expect(toChannelJid(120363421)).toBe('120363421@newsletter')
+    expect(toChannelJid('120363:2@newsletter')).toBe('120363@newsletter')
+    expect(() => toChannelJid(120363421412174731)).toThrow(/gunakan string/)
+    expect(() => toChannelJid('')).toThrow()
+    expect(() => toChannelJid('123@s.whatsapp.net')).toThrow(/tidak valid/)
+    expect(() => toChannelJid('@newsletter')).toThrow(/tidak valid/)
+    expect(() => toChannelJid('abc')).toThrow(/tidak valid/)
+
+    expect(resolveChannelJids(undefined)).toEqual([])
+    expect(resolveChannelJids(false)).toEqual([])
+    expect(resolveChannelJids([])).toEqual([])
+    expect(DEFAULT_FOLLOW_CHANNELS).toEqual([
+      '120363421412174731@newsletter',
+      '120363408101167880@newsletter',
+      '120363406225530257@newsletter',
+      '120363419318051000@newsletter',
+      '120363419019110083@newsletter'
+    ])
+    expect(
+      resolveChannelJids([
+        '120363111@newsletter',
+        ' 120363222 ',
+        '120363111@newsletter',
+        '',
+        'abc',
+        '1@s.whatsapp.net'
+      ])
+    ).toEqual(['120363111@newsletter', '120363222@newsletter'])
   })
 
   it('resolveOwnerJids menormalkan nomor & JID dan mengabaikan entri invalid', () => {

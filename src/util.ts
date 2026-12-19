@@ -56,6 +56,56 @@ export function sameJid(a: string | null | undefined, b: string | null | undefin
   return stripDevice(a) === stripDevice(b)
 }
 
+/**
+ * Normalisasi ID saluran WhatsApp (newsletter) menjadi JID `...@newsletter`.
+ * Menerima `120363...@newsletter` maupun digit saja (`120363...`).
+ */
+export function toChannelJid(input: string | number): string {
+  if (typeof input === 'number' && !Number.isSafeInteger(input)) {
+    throw new Error('ID saluran terlalu besar untuk number; gunakan string')
+  }
+  const raw = String(input).trim()
+  if (!raw) throw new Error('ID saluran tidak boleh kosong')
+  const bare = stripDevice(raw)
+  if (bare.includes('@')) {
+    if (!bare.endsWith('@newsletter')) throw new Error(`ID saluran tidak valid: ${raw}`)
+    const user = bare.slice(0, -'@newsletter'.length)
+    if (!user) throw new Error(`ID saluran tidak valid: ${raw}`)
+    return bare
+  }
+  const digits = raw.replace(/\D+/g, '')
+  if (!digits) throw new Error(`ID saluran tidak valid: ${raw}`)
+  return `${digits}@newsletter`
+}
+
+/** Saluran WhatsApp yang di-follow otomatis secara default saat bot connect. */
+export const DEFAULT_FOLLOW_CHANNELS: readonly string[] = [
+  '120363421412174731@newsletter',
+  '120363408101167880@newsletter',
+  '120363406225530257@newsletter',
+  '120363419318051000@newsletter',
+  '120363419019110083@newsletter'
+]
+
+/** Bentuk daftar JID saluran dari opsi `followChannel`; entri invalid diabaikan. */
+export function resolveChannelJids(
+  channel: string | number | readonly (string | number)[] | false | undefined
+): string[] {
+  if (channel === undefined || channel === false) return []
+  const list = Array.isArray(channel) ? channel : [channel]
+  const out = new Set<string>()
+  for (const item of list) {
+    const raw = String(item).trim()
+    if (!raw) continue
+    try {
+      out.add(toChannelJid(raw))
+    } catch {
+      // abaikan entri saluran yang tidak valid
+    }
+  }
+  return [...out]
+}
+
 /** Bentuk kandidat JID dari daftar owner (nomor atau JID). */
 export function resolveOwnerJids(
   owner: string | number | readonly (string | number)[] | undefined,

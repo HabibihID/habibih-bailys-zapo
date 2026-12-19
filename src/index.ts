@@ -13,7 +13,18 @@ export {
   getQuotedMessage,
   unwrapIncoming
 } from './message.js'
-export { jidToPhone, jidUser, normalizePhoneNumber, resolveOwnerJids, sameJid, stripDevice, toJid } from './util.js'
+export {
+  DEFAULT_FOLLOW_CHANNELS,
+  jidToPhone,
+  jidUser,
+  normalizePhoneNumber,
+  resolveChannelJids,
+  resolveOwnerJids,
+  sameJid,
+  stripDevice,
+  toChannelJid,
+  toJid
+} from './util.js'
 
 // Native Flow buttons
 export {

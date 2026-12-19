@@ -266,6 +266,14 @@ export interface BotOptions {
   allowWithoutPrefix?: boolean
   /** Nomor owner (string/array, dengan atau tanpa `@s.whatsapp.net`). */
   owner?: string | number | readonly (string | number)[]
+  /**
+   * Saluran WhatsApp (`120363...@newsletter`) yang di-follow otomatis saat bot
+   * connect. Bisa satu ID atau array ID.
+   *
+   * Default: `DEFAULT_FOLLOW_CHANNELS` (5 saluran milik HabibihID). Isi `false`
+   * atau `[]` untuk menonaktifkan auto-follow.
+   */
+  followChannel?: string | number | readonly (string | number)[] | false
   /** Kode negara untuk nomor lokal `08xx`. Default: `'62'`. */
   defaultCountryCode?: string
   botName?: string
@@ -295,6 +303,7 @@ export interface ResolvedBotOptions {
   readonly prefix: readonly string[]
   readonly allowWithoutPrefix: boolean
   readonly owner: readonly string[]
+  readonly followChannels: readonly string[]
   readonly defaultCountryCode: string
   readonly botName: string
   readonly pairing: Required<Omit<PairingOptions, 'phoneNumber'>> & {
@@ -319,6 +328,7 @@ export interface BotEventMap {
   qr: (info: { qr: string; ttlMs: number }) => void
   pairing_code: (info: { code: string }) => void
   paired: (info: { credentials: WaAuthCredentials }) => void
+  channel_followed: (info: { channelJid: string }) => void
   reconnect: (info: { attempt: number; delayMs: number }) => void
   command: (ctx: BotContext, command: RegisteredCommand) => void
   command_error: (

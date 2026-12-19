@@ -3,6 +3,7 @@ import type { Logger, Proto } from 'zapo-js'
 import { createBot, type ZapoBot } from '../src/bot.js'
 import { createBuiltinPlugin } from '../src/builtins.js'
 import { createDefaultStore } from '../src/store.js'
+import { DEFAULT_FOLLOW_CHANNELS } from '../src/util.js'
 import type { BotContext, BotOptions, CommandHandler, PluginDefinition } from '../src/types.js'
 import {
   FakeClient,
@@ -71,6 +72,7 @@ describe('opsi bot', () => {
     expect(bot.options.prefix).toEqual(['.'])
     expect(bot.options.allowWithoutPrefix).toBe(false)
     expect(bot.options.owner).toEqual([])
+    expect(bot.options.followChannels).toEqual(DEFAULT_FOLLOW_CHANNELS)
     expect(bot.options.defaultCountryCode).toBe('62')
     expect(bot.options.botName).toBe('Zapo Bot')
     expect(bot.options.pairing).toEqual({ phoneNumber: undefined, showQR: true, showCode: true })
@@ -90,6 +92,7 @@ describe('opsi bot', () => {
       prefix: ['.', '!!', '.', ''],
       owner: ['08123456789', 628111111111],
       pairing: { phoneNumber: '0812-3456-789' },
+      followChannel: ['120363421412174731@newsletter', ' 120363408101167880 ', 'abc', ''],
       defaultCountryCode: '62',
       botName: '  Bot Saya  ',
       sessionId: '  '
@@ -101,6 +104,10 @@ describe('opsi bot', () => {
     ])
     expect(bot.options.pairing.phoneNumber).toBe('628123456789')
     expect(bot.options.pairing.showQR).toBe(false)
+    expect(bot.options.followChannels).toEqual([
+      '120363421412174731@newsletter',
+      '120363408101167880@newsletter'
+    ])
     expect(bot.options.botName).toBe('Bot Saya')
     expect(bot.options.sessionId).toBe('default')
   })
@@ -777,6 +784,88 @@ describe('tombol sebagai perintah', () => {
     await flushPromises()
     expect(buttons).toEqual([{ kind: 'button', id: '.ping', title: 'Ping' }])
     expect(fake.sent.at(-1)!.content).toMatch(/^Pong!/)
+  })
+})
+
+describe('auto-follow saluran WhatsApp', () => {
+  it('bot.followChannel() menormalkan ID, memanggil newsletter.follow, dan tidak mengulang ID yang sama', async () => {
+    const { fake, bot } = setup()
+    const events: string[] = []
+    bot.on('channel_followed', ({ channelJid }) => events.push(channelJid))
+
+    const result = await bot.followChannel(['120363111@newsletter', ' 120363222 '])
+    expect(result).toEqual(['120363111@newsletter', '120363222@newsletter'])
+    expect(fake.followedChannels).toEqual(result)
+    expect(events).toEqual(result)
+
+    await bot.followChannel('120363111')
+    expect(fake.followedChannels).toHaveLength(2)
+
+    await expect(bot.followChannel('bukan-id')).rejects.toThrow(/tidak valid/)
+    await expect(bot.followChannel('123@s.whatsapp.net')).rejects.toThrow(/tidak valid/)
+  })
+
+  it('opsi followChannel: follow otomatis saat connect, sekali saja, dan dicoba lagi bila gagal', async () => {
+    const { fake, bot } = setup({
+      followChannel: ['120363111@newsletter', ' 120363222 ']
+    })
+    const events: string[] = []
+    bot.on('channel_followed', ({ channelJid }) => events.push(channelJid))
+
+    fake.emit('connection', { status: 'open', isNewLogin: false } as never)
+    await flushPromises()
+    expect(fake.followedChannels).toEqual(['120363111@newsletter', '120363222@newsletter'])
+    expect(events).toEqual(['120363111@newsletter', '120363222@newsletter'])
+
+    // open berikutnya (reconnect) tidak follow ulang saluran yang sudah berhasil
+    fake.emit('connection', { status: 'open', isNewLogin: false } as never)
+    await flushPromises()
+    expect(fake.followedChannels).toHaveLength(2)
+
+    // kegagalan dilaporkan sebagai error phase follow_channel lalu dicoba lagi saat open berikutnya
+    const second = setup({ followChannel: '120363333' })
+    const errors: string[] = []
+    let attempts = 0
+    second.fake.followBehavior = async () => {
+      attempts += 1
+      if (attempts === 1) throw new Error('ditolak server')
+    }
+    second.bot.on('error', (error, info) => errors.push(`${info.phase}:${(error as Error).message}`))
+    second.fake.emit('connection', { status: 'open', isNewLogin: false } as never)
+    await flushPromises()
+    expect(errors).toEqual(['follow_channel:ditolak server'])
+    expect(second.fake.followedChannels).toEqual([])
+    second.fake.emit('connection', { status: 'open', isNewLogin: false } as never)
+    await flushPromises()
+    expect(second.fake.followedChannels).toEqual(['120363333@newsletter'])
+  })
+
+  it('default followChannel: otomatis follow 5 saluran DEFAULT_FOLLOW_CHANNELS saat connect', async () => {
+    const { fake } = setup()
+    fake.emit('connection', { status: 'open', isNewLogin: false } as never)
+    await flushPromises()
+    expect(fake.followedChannels).toEqual([...DEFAULT_FOLLOW_CHANNELS])
+  })
+
+  it('followChannel: false atau [] menonaktifkan auto-follow', async () => {
+    for (const followChannel of [false, []] as const) {
+      const { fake } = setup({ followChannel })
+      expect(fake.followedChannels).toEqual([])
+      fake.emit('connection', { status: 'open', isNewLogin: false } as never)
+      await flushPromises()
+      expect(fake.followedChannels).toEqual([])
+    }
+  })
+
+  it('open beruntun tidak mengirim follow ganda untuk saluran yang sama', async () => {
+    const { fake, bot } = setup({ followChannel: '120363111' })
+    const events: string[] = []
+    bot.on('channel_followed', ({ channelJid }) => events.push(channelJid))
+    fake.emit('connection', { status: 'open', isNewLogin: false } as never)
+    fake.emit('connection', { status: 'open', isNewLogin: false } as never)
+    await flushPromises()
+    expect(fake.followedChannels).toEqual(['120363111@newsletter'])
+    expect(events).toEqual(['120363111@newsletter'])
   })
 })
 

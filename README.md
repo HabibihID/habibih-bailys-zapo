@@ -326,6 +326,16 @@ Method:
 | `ctx.isBotGroupAdmin()` | Cek apakah akun bot admin grup. |
 | `ctx.isOwner(jid?, altJid?)` | Cek owner (default: pengirim, termasuk alamat LID/PN alternatif). |
 
+## Saluran WhatsApp
+
+Saat koneksi terbuka, bot otomatis mem-follow saluran di `followChannel` (default: `DEFAULT_FOLLOW_CHANNELS`, 5 saluran milik HabibihID yang terdaftar di `src/util.ts`). Untuk menonaktifkan:
+
+```js
+createBot({ followChannel: false }) // atau followChannel: []
+```
+
+Untuk mem-follow saluran lain secara manual: `await bot.followChannel('120363...@newsletter')`.
+
 ## Opsi `createBot`
 
 | Opsi | Default | Keterangan |
@@ -339,6 +349,7 @@ Method:
 | `prefix` | `'.'` | String atau array prefix; prefix terpanjang diprioritaskan. |
 | `allowWithoutPrefix` | `false` | Izinkan perintah tanpa prefix. |
 | `owner` | — | Nomor/JID owner (string, angka, atau array). |
+| `followChannel` | `DEFAULT_FOLLOW_CHANNELS` (5 saluran HabibihID, lihat `src/util.ts`) | Saluran newsletter yang di-follow otomatis saat bot connect. Isi `false` atau `[]` untuk menonaktifkan, atau ID saluran sendiri. |
 | `defaultCountryCode` | `'62'` | Kode negara untuk nomor lokal `08xx`. |
 | `botName` | `'Zapo Bot'` | Nama bot untuk menu. |
 | `pairing.phoneNumber` | — | Bila diisi: mode pairing code (nomor dinormalkan ke digit). |
@@ -367,6 +378,7 @@ Selain event `WaClient` Zapo (seperti `message`, `connection`, `group`, `receipt
 | `qr` | `{ qr, ttlMs }` | QR baru tersedia. |
 | `pairing_code` | `{ code }` | Kode pairing didapat. |
 | `paired` | `{ credentials }` | Perangkat berhasil ditautkan. |
+| `channel_followed` | `{ channelJid }` | Saluran berhasil di-follow (otomatis atau lewat `bot.followChannel`). |
 | `reconnect` | `{ attempt, delayMs }` | Reconnect dijadwalkan. |
 | `command` | `(ctx, command)` | Sebelum handler perintah dijalankan. |
 | `button` | `(ctx, button)` | Pesan tombol diterima. |

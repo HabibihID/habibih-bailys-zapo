@@ -46,12 +46,14 @@ export class FakeClient extends EventEmitter {
   readonly chatstates: Array<{ jid: string; state: string }> = []
   readonly downloads: Array<{ source: unknown; dest?: string }> = []
   readonly groupMetadataCalls: string[] = []
+  readonly followedChannels: string[] = []
   readonly requestPairingCode = vi.fn(async (_phone: string): Promise<string> => 'ABCD1234')
 
   connectCalls = 0
   disconnectCalls = 0
   logoutCalls = 0
   connectBehavior: (() => Promise<void>) | undefined
+  followBehavior: ((jid: string) => Promise<void>) | undefined
   credentials: FakeCredentials | null = { meJid: '628999@s.whatsapp.net', meLid: '12345@lid' }
   groups: Record<string, WaGroupMetadata> = {}
 
@@ -86,6 +88,13 @@ export class FakeClient extends EventEmitter {
     downloadBytes: async (source: unknown): Promise<Uint8Array> => {
       this.downloads.push({ source })
       return new TextEncoder().encode('media-bytes')
+    }
+  }
+
+  readonly newsletter = {
+    follow: async (jid: string): Promise<void> => {
+      if (this.followBehavior) await this.followBehavior(jid)
+      this.followedChannels.push(jid)
     }
   }
 
