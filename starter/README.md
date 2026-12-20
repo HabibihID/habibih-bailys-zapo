@@ -5,12 +5,14 @@ Tidak perlu `.env`, tidak perlu edit kode.
 
 ## 0. Persyaratan
 
-- **Node.js 20.9+** (disarankan Node 22+ karena memakai `node:sqlite` bawaan)
+- **Node.js 22.13+ wajib** (di panel Pterodactyl pilih Node **22** atau **24**;
+  Node 20 / 22.0–22.12 tidak bisa start)
 - `git` (untuk menarik dependency dari GitHub)
-- Di VPS Debian/Ubuntu, siapkan dulu: `apt install -y git build-essential python3`
 
-> `better-sqlite3` bersifat opsional. Kalau gagal dikompilasi (misalnya tanpa `make`/`g++`),
-> instalasi tetap lanjut dan bot memakai SQLite bawaan Node — tidak crash.
+> Bot memakai `node:sqlite` bawaan Node (driver `node`), **tanpa**
+> `better-sqlite3` native sama sekali. File `.npmrc` di starter ini sudah
+> berisi `omit=optional`, jadi `npm install` tidak mencoba mengompilasi
+> native addon dan tetap jalan di panel tanpa `make`/`g++`/`python3`.
 
 ## 1. Instalasi
 
@@ -26,6 +28,12 @@ Kalau folder `starter/` sudah ada di panel/VPS:
 cd starter
 npm install
 ```
+
+Di panel Pterodactyl: pastikan versi Node server **22 atau 24** dulu.
+Kalau habis ganti versi Node, hapus folder `node_modules` lama, lalu
+`npm install` dan `npm start` lagi. Kalau muncul error
+`optional dependency "better-sqlite3" is not installed`, itu tanda file
+starter lama / Node di bawah 22.13 — pakai starter ini dan Node 22+.
 
 ## 2. Setting (hanya `settings.js`)
 
@@ -58,13 +66,18 @@ Contoh lain yang sering diubah:
   followChannel: true,           // ikut saluran WhatsApp resmi
 
   menu: {
-    verifiedBadge: true,         // centang hiasan di samping nama bot
-    badge: '☑️',
+    styledReply: true,           // header verified/styled reply di .menu
+    channelId: '',               // 120363xxxxxxxxxx@newsletter, kosong = header mati
+    channelName: '',             // nama channel di header, kosong = pakai botName
     ownerName: '',               // nama owner yang tampil di menu
     showOwnerNumber: true,
     mediaDir: './media',
     mediaFile: '',               // kosong = cari media/menu.* otomatis
-    mediaMaxMB: 5,               // lebih besar dari ini -> menu teks
+    sendSound: true,             // sound MP3 terpisah di bawah menu
+    soundFile: '',               // kosong = cari media/menu.mp3 otomatis
+    thumbnailFile: '',           // kosong = media/menu-thumb.jpg otomatis
+    uploadCacheFile: '',         // kosong = media/.menu-upload-cache.json
+    font: 'smallcaps',           // font menu Unicode Small Caps, 'normal' = huruf biasa
     footer: ''
   },
 
@@ -92,11 +105,11 @@ Semua opsi sudah diberi komentar penjelasan langsung di `settings.js`.
 
 Kalau `method: 'pairing'` tapi nomor bot belum diisi, bot memberi peringatan lalu memakai QR agar tidak crash.
 
-Nomor bot dan owner yang masih placeholder (mis. `628xxxxxxxxxx`) dianggap kosong. Kalau `phoneNumber` masih placeholder, menu dan `.owner` memakai nomor dari sesi yang sedang aktif (kalau sudah pernah login).
+Nomor yang masih placeholder (mis. `62xxxxxxxxxx`) dianggap kosong. Kalau `phoneNumber` belum diisi, menu dan `.owner` memakai nomor dari sesi yang sedang aktif setelah bot pernah login.
 
 Kalau kode pairing tidak muncul padahal QR sudah siap, starter punya fallback: saat event QR pertama dan sesi belum terdaftar, bot meminta kode sekali lewat `requestPairingCode` lalu mencetaknya dengan format `XXXX-XXXX`. Permintaan hanya sekali per proses supaya tidak kena limit/429. Kalau sesi sudah pernah tertaut, fallback tidak dijalankan.
 
-Sesi tersimpan di `.auth/state.sqlite`. Hapus file itu untuk login ulang.
+Sesi tersimpan di `sessions/state.sqlite`. Hapus file itu untuk login ulang.
 
 ## 3. Menjalankan
 
@@ -118,7 +131,8 @@ Tambahan: `allowedGroups`, `allowedUsers`, `replyBlocked`.
 ## 5. Fitur yang sudah ada
 
 - Perintah inti (lokal, bukan menu bawaan library): `.menu` (alias `.help`, `.bantuan`), `.ping`, `.owner`
-- Menu custom: nama bot + centang hiasan, nomor bot, nomor owner, prefix, total perintah, uptime, daftar perintah per kategori
+- Menu custom: `.menu` menampilkan SATU pesan foto + caption identitas bot (nama bot, owner, nomor bot, nomor owner, prefix, total fitur, uptime) + tombol **Lihat Menu** saja (Semua Fitur ada di dalam list itu) — daftar fitur tidak langsung dikirim. Di bawahnya menyusul sound MP3 terpisah (`media/menu.mp3`, matikan dengan `menu.sendSound: false`)
+- Daftar fitur dibuka lewat klik **Lihat Menu**, atau ketik `.menu all` (semua fitur) / `.menu fun` (satu kategori: umum, info, group, owner, tools, fun; `.menu grup` juga bisa). Di menu kategori/all ada tombol **⬅️ Kembali** (pilih kategori lain), **🏠 Menu Utama** (ke menu awal), dan **Lihat Menu**
 - Menu gambar/video dari folder `media/` (bisa diganti tanpa edit kode)
 - Info: `.id`, `.groupid`, `.waktu`, `.runtime`
 - Grup: `.kick`, `.add`, `.promote`, `.demote`, `.link`, `.revoke`, `.open`, `.close`, `.welcome`, `.goodbye`, `.antilink`, `.groupinfo`
@@ -129,9 +143,8 @@ Tambahan: `allowedGroups`, `allowedUsers`, `replyBlocked`.
 - Welcome/goodbye otomatis (opsional)
 - Reconnect otomatis + banner terminal
 - Graceful shutdown saat `Ctrl+C` / `SIGTERM`
-- Peringatan di log kalau ada nama/alias perintah dobel (tidak menghentikan bot)
 
-## 6. Ganti gambar / video menu
+## 6. Ganti gambar menu & sound MP3
 
 Taruh file di folder `media/` dengan nama `menu`:
 
@@ -140,13 +153,13 @@ Taruh file di folder `media/` dengan nama `menu`:
 
 Bot mencari file itu otomatis setiap `.menu` dipakai. Kalau mau nama lain, isi `settings.menu.mediaFile` (mis. `'menu-baru.mp4'` atau `'./media/menu-baru.mp4'`). File yang diganti tetap kebaca tanpa restart karena bot mengecek mtime + ukuran file.
 
-Batas ukuran file diatur di `settings.menu.mediaMaxMB` (default 5 MB). Kalau file lebih besar, menu otomatis dikirim sebagai teks supaya tidak lemot / ditolak WhatsApp.
+Satu pesan menu: foto di header, caption/body hanya berisi identitas bot + petunjuk, jadi tidak kepotong batas caption WhatsApp (±1024 karakter). Daftar fitur tidak dikirim sendiri; user membukanya lewat tombol **Lihat Menu** atau `.menu all` / `.menu <kategori>`.
 
-Kalau teks menu lebih panjang dari batas caption WhatsApp (±1024 karakter), caption hanya berisi info bot/owner, lalu daftar perintah lengkap dikirim sebagai pesan berikutnya. Daftar perintah tidak dipotong diam-diam.
+Sound menu terpisah: taruh `media/menu.mp3`, bot mengirimnya sebagai pesan audio sendiri **di bawah** menu foto (bukan nempel di foto/video). Hasil upload foto + sound di-cache 24 jam **di disk** (`media/.menu-upload-cache.json`, dibuat bot sendiri — jangan dibagikan), jadi `.menu` berulang dan restart bot tidak upload ulang dan HP tidak download foto/sound berulang-ulang. Foto menu disertai thumbnail (`media/menu-thumb.jpg`, ganti/hapus kalau ganti foto) supaya preview langsung tampil; sound disertai durasi + waveform (`media/menu-waveform.json`) supaya player langsung tampil. Ganti file MP3-nya saja untuk ganti sound, atau set `menu.sendSound: false` untuk mematikan.
 
-Kalau file tidak ada, rusak, atau gagal dikirim, bot otomatis mengirim menu teks. Bot tidak crash dan user tetap dapat menu.
+Kalau file tidak ada, rusak, atau gagal dikirim, bot otomatis mengirim satu pesan teks identitas + tombol Lihat Menu. Bot tidak crash dan user tetap dapat menu. Kalau tombol list gagal, bot mengirim petunjuk ketik `.menu all`.
 
-Centang di samping nama bot (`☑️`/`✔️`) hanya hiasan teks. Itu **bukan** verifikasi resmi dari WhatsApp/Meta. Bisa dimatikan lewat `settings.menu.verifiedBadge: false`.
+Header **verified / styled reply**: kalau `settings.menu.channelId` diisi (`120363xxxxxxxxxx@newsletter`) dan `settings.menu.styledReply` tidak `false`, `.menu` dikirim dengan quote status berisi undangan channel (`newsletterAdminInviteMessage`), jadi di atas bubble menu tampil strip header status + nama channel (`settings.menu.channelName`, kosong = `botName`) seperti di SC. Ini tampilan quote lewat API quote zapo-js, bukan relayMessage/Meta AI. Kosongkan `channelId` atau set `styledReply: false` untuk mematikannya.
 
 ## 7. Menambah plugin
 
@@ -198,4 +211,4 @@ pm2 logs bot-wa
 pm2 save
 ```
 
-Docker (opsional): mount folder `starter` sebagai volume, jalankan `npm install && npm start`, dan pastikan folder `.auth` persisten.
+Docker (opsional): mount folder `starter` sebagai volume, jalankan `npm install && npm start`, dan pastikan folder `sessions` persisten.

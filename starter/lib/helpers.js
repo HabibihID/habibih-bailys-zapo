@@ -26,7 +26,6 @@ export function cleanJid(jid) {
   if (!jid || typeof jid !== 'string') return ''
   const at = jid.indexOf('@')
   if (at === -1) return jid.trim()
-  // Awalan nomor (mis. "628xxx:3@s.whatsapp.net") dibuang, sisa user + server.
   const user = jid.slice(0, at).split(':')[0]
   return `${user}${jid.slice(at)}`.trim()
 }

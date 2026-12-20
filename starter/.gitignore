@@ -1,5 +1,6 @@
 node_modules/
-.auth/
+sessions/
 downloads/
+media/.menu-upload-cache.json
 *.log
 .DS_Store

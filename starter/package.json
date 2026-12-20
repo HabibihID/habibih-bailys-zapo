@@ -10,9 +10,11 @@
     "dev": "node --watch index.js"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": ">=22.13.0"
   },
   "dependencies": {
-    "habibih-bailys-zapo": "github:HabibihID/habibih-bailys-zapo"
+    "@zapo-js/store-sqlite": "^1.5.0",
+    "habibih-bailys-zapo": "github:HabibihID/habibih-bailys-zapo",
+    "zapo-js": "^1.14.0"
   }
 }

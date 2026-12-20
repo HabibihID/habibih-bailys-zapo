@@ -9,8 +9,9 @@ const spamState = new Map()
 let duplicateWarned = false
 
 /**
- * Deteksi nama/alias perintah yang dipakai lebih dari sekali.
- * Tidak menghentikan bot; cuma menulis peringatan jelas di log.
+ * Cek sekali nama/alias perintah yang dobel. Cuma menulis peringatan di
+ * log, bot tetap jalan. Dipanggil saat pesan pertama masuk karena daftar
+ * plugin baru lengkap setelah loadPlugins selesai.
  */
 function warnDuplicateCommands(instance) {
   if (duplicateWarned) return
@@ -40,10 +41,9 @@ function allowed(list, values) {
 
 function isAllowedUser(settings, ctx) {
   const allowedUsers = Array.isArray(settings.allowedUsers) ? settings.allowedUsers : []
-  const candidates = [ctx.senderJid, ctx.senderAltJid]
+  const candidates = [ctx.senderJid, ctx.senderAltJid, phoneFromJid(ctx.senderJid) ? ctx.senderJid : null]
     .filter(Boolean)
     .map(cleanJid)
-    .filter(Boolean)
   for (const item of allowedUsers) {
     const bare = cleanJid(String(item))
     if (candidates.includes(bare)) return true
@@ -76,7 +76,6 @@ export function createGuard(settings) {
 
   return async function guard(ctx, next) {
     try {
-      // Cek sekali saja, setelah semua plugin selesai dimuat.
       warnDuplicateCommands(ctx.bot)
 
       // Pesan sendiri hanya diproses di chat diri sendiri, biar balasan bot

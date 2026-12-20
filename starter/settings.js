@@ -20,7 +20,7 @@ const settings = {
    * Format: 62 + nomor tanpa 0 di depan, tanpa + dan tanpa spasi.
    * Contoh: 628123456789
    */
-  phoneNumber: '628xxxxxxxxxx',
+  phoneNumber: '62xxxxxxxxxx',
 
   /**
    * Nomor owner bot. Boleh lebih dari satu: ['628111', '628222'].
@@ -54,13 +54,20 @@ const settings = {
 
   menu: {
     /**
-     * Centang kecil di samping nama bot. Ini cuma hiasan teks, bukan
-     * verifikasi resmi dari WhatsApp/Meta. Set false kalau tidak mau.
+     * Header verified / styled reply di .menu: strip header status +
+     * nama channel di atas bubble menu.
+     * false = matikan, menu quote pesan user biasa.
      */
-    verifiedBadge: true,
+    styledReply: true,
 
-    /** Karakter centangnya. Bisa diganti '✔️' atau dikosongkan. */
-    badge: '☑️',
+    /**
+     * ID channel WhatsApp untuk header styled reply.
+     * Format: 120363xxxxxxxxxx@newsletter. Kosong = header mati.
+     */
+    channelId: '',
+
+    /** Nama channel yang tampil di header. Kosong = pakai botName. */
+    channelName: '',
 
     /** Nama owner yang tampil di menu. Kosongkan kalau tidak perlu. */
     ownerName: '',
@@ -79,12 +86,48 @@ const settings = {
     mediaFile: '',
 
     /**
-     * Batas ukuran file menu (MB). Kalau lebih besar, menu otomatis dikirim
-     * sebagai teks. Video besar bikin lambat dan sering ditolak WhatsApp.
+     * Sound menu MP3 terpisah: dikirim sebagai pesan audio sendiri
+     * di bawah menu foto. Taruh file di media/menu.mp3.
+     * false = matikan sound.
      */
-    mediaMaxMB: 5,
+    sendSound: true,
 
-    /** Teks tambahan di bawah menu. Kosong = pakai catatan centang hiasan. */
+    /** Nama file sound. Kosongkan = otomatis cari media/menu.mp3. */
+    soundFile: '',
+
+    /**
+     * Thumbnail foto menu supaya preview langsung tampil di HP tanpa
+     * download foto penuh dulu. Kosongkan = otomatis media/menu-thumb.jpg.
+     * Kalau ganti foto menu, ganti/hapus juga thumbnail-nya.
+     */
+    thumbnailFile: '',
+
+    /**
+     * Cache hasil upload foto + sound (disimpan di disk, 24 jam) supaya
+     * restart bot tidak upload ulang dan HP tidak download berulang.
+     * Kosongkan = media/.menu-upload-cache.json (dibuat bot sendiri,
+     * jangan dibagikan).
+     */
+    uploadCacheFile: '',
+
+    /** Versi bot yang tampil di PROFILE menu. */
+    version: '1.0.0',
+
+    /** Cuaca di menu. false = sembunyikan baris cuaca. */
+    showWeather: true,
+    weatherCity: 'Cikande',
+    latitude: -6.19,
+    longitude: 106.42,
+    timezone: 'Asia/Jakarta',
+
+    /**
+     * Font tampilan menu: 'smallcaps' = Unicode Small Caps (ᴀʙᴄᴅᴇꜰ...).
+     * Ganti 'normal' kalau mau huruf biasa.
+     * Perintah (.menu all), nomor, dan link wa.me tetap huruf biasa.
+     */
+    font: 'smallcaps',
+
+    /** Teks tambahan di bawah menu. Kosongkan kalau tidak perlu. */
     footer: ''
   },
 
@@ -147,8 +190,12 @@ const settings = {
   /** ID sesi. Ganti kalau mau bot lain dengan sesi berbeda. */
   sessionId: 'default',
 
-  /** Lokasi file sesi. Hapus file ini untuk login ulang. */
-  authPath: './.auth/state.sqlite',
+  /**
+   * Lokasi file sesi. Hapus file ini untuk login ulang.
+   * Sesi disimpan pakai node:sqlite bawaan Node (driver 'node'),
+   * jadi wajib Node 22.13+ dan tidak butuh better-sqlite3.
+   */
+  authPath: './sessions/state.sqlite',
 
   // ── 7. SALURAN WHATSAPP ──────────────────────────────────────────────────
 
@@ -216,9 +263,6 @@ if (!Array.isArray(settings.allowedUsers)) settings.allowedUsers = []
 
 if (!settings.menu || typeof settings.menu !== 'object') {
   settings.menu = {}
-}
-if (!Number.isFinite(Number(settings.menu.mediaMaxMB)) || Number(settings.menu.mediaMaxMB) <= 0) {
-  settings.menu.mediaMaxMB = 5
 }
 
 if (!settings.features || typeof settings.features !== 'object') {

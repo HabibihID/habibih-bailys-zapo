@@ -12,6 +12,18 @@ import { attachEvents } from './lib/events.js'
 import { createGuard } from './lib/guard.js'
 import { logger } from './lib/logger.js'
 import { normalizeOwnerList, validPhone } from './lib/helpers.js'
+import { createNodeStore, MIN_NODE_VERSION, nodeVersionOk } from './lib/store.js'
+
+// Wajib Node 22.13+ (panel: pilih Node 22 atau 24). Di bawah itu modul
+// node:sqlite belum tersedia tanpa flag, dan bot tidak memakai
+// better-sqlite3 native sama sekali.
+if (!nodeVersionOk()) {
+  console.error(
+    `Bot ini wajib Node ${MIN_NODE_VERSION} ke atas (sekarang ${process.versions.node}). ` +
+      'Di panel Pterodactyl ganti versi Node server ke 22 atau 24, hapus folder node_modules, lalu npm install dan npm start lagi.'
+  )
+  process.exit(1)
+}
 
 // Nomor untuk pairing: pakai login.phoneNumber, kalau kosong pakai phoneNumber.
 const requestedPairing = settings.login?.method === 'pairing'
@@ -36,7 +48,10 @@ const bot = createBot({
   prefix: settings.prefix,
   allowWithoutPrefix: settings.allowWithoutPrefix,
   sessionId: settings.sessionId,
-  authPath: resolve(settings.authPath),
+  // Store sesi dengan driver 'node' (node:sqlite bawaan Node 22.13+).
+  // Sengaja tidak memakai store default library (driver 'auto' bisa
+  // memilih better-sqlite3 native yang gagal install di panel).
+  store: createNodeStore(resolve(settings.authPath)),
   logger,
   // Login hanya dianggap pairing kalau metodenya pairing DAN nomor valid.
   pairing: requestedPairing && pairingNumber
