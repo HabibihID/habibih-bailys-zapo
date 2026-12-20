@@ -1,7 +1,7 @@
 // Perintah grup: kelola anggota, pengaturan, welcome/goodbye.
 import { definePlugin } from 'habibih-bailys-zapo'
 import settings from '../settings.js'
-import { argsOf, normalizePhone, targetJid } from '../lib/helpers.js'
+import { argsOf, normalizePhone, targetJid, validPhone } from '../lib/helpers.js'
 
 function onOff(value) {
   const text = String(value ?? '').trim().toLowerCase()
@@ -26,7 +26,7 @@ export default definePlugin({
       cooldownMs: 0,
       async handler(ctx) {
         const jid = targetJid(ctx)
-        if (!jid || !jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid')) {
+        if (!jid || (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid'))) {
           await ctx.reply('Tag anggota, reply pesannya, atau tulis nomornya.')
           return
         }
@@ -55,7 +55,7 @@ export default definePlugin({
           return
         }
         const phone = normalizePhone(raw, settings.defaultCountryCode)
-        if (!phone) {
+        if (!validPhone(phone)) {
           await ctx.reply('Nomor tidak valid.')
           return
         }
@@ -117,6 +117,10 @@ export default definePlugin({
       cooldownMs: 0,
       async handler(ctx) {
         const code = await ctx.client.group.queryInviteCode(ctx.chatJid)
+        if (!code) {
+          await ctx.reply('Gagal mengambil link grup.')
+          return
+        }
         await ctx.reply(`https://chat.whatsapp.com/${code}`)
       }
     },
@@ -131,6 +135,10 @@ export default definePlugin({
       cooldownMs: 0,
       async handler(ctx) {
         const result = await ctx.client.group.revokeInvite(ctx.chatJid)
+        if (!result?.code) {
+          await ctx.reply('Gagal membuat link baru.')
+          return
+        }
         await ctx.reply(`Link baru: https://chat.whatsapp.com/${result.code}`)
       }
     },
@@ -227,12 +235,13 @@ export default definePlugin({
           await ctx.reply('Gagal mengambil info grup.')
           return
         }
+        const participants = Array.isArray(meta.participants) ? meta.participants : []
         await ctx.reply(
           [
-            `*${meta.subject}*`,
-            `ID: ${meta.jid}`,
-            `Anggota: ${meta.size ?? meta.participants?.length ?? '?'}`,
-            `Admin: ${meta.participants?.filter((p) => p.isAdmin).length ?? '?'}`,
+            `*${meta.subject || 'Tanpa nama'}*`,
+            `ID: ${meta.jid || ctx.chatJid}`,
+            `Anggota: ${meta.size ?? participants.length ?? '?'}`,
+            `Admin: ${participants.filter((p) => p.isAdmin).length}`,
             meta.desc ? `\n${meta.desc}` : ''
           ]
             .filter(Boolean)

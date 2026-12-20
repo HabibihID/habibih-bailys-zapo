@@ -17,11 +17,12 @@ export default definePlugin({
       category: 'owner',
       cooldownMs: 0,
       async handler(ctx) {
+        const prefixList = Array.isArray(settings.prefix) ? settings.prefix : [settings.prefix]
         await ctx.reply(
           [
             `Mode bot: *${settings.mode}*`,
             `Login: *${settings.login.method}*`,
-            `Prefix: ${settings.prefix.join(' ')}`,
+            `Prefix: ${prefixList.filter(Boolean).join(' ')}`,
             `Anti-link: ${settings.features.antiLink ? 'ON' : 'OFF'}`,
             `Anti-spam: ${settings.features.antiSpam ? 'ON' : 'OFF'}`
           ].join('\n')
@@ -49,6 +50,9 @@ export default definePlugin({
           await ctx.reply('Gagal mengambil daftar grup.')
           return
         }
+        groups = (Array.isArray(groups) ? groups : []).filter(
+          (group) => group && typeof group.jid === 'string' && group.jid
+        )
         let sent = 0
         for (const group of groups) {
           try {
@@ -83,7 +87,7 @@ export default definePlugin({
       cooldownMs: 0,
       async handler(ctx) {
         const memory = process.memoryUsage()
-        const commands = ctx.bot.commands.length
+        const commands = ctx.bot.commands.filter((command) => !command.hidden).length
         const plugins = ctx.bot.plugins.length
         await ctx.reply(
           [
@@ -129,7 +133,13 @@ export default definePlugin({
           return
         }
         const message = argsOf(ctx).join(' ').trim() || 'Halo semua!'
-        const mentions = meta.participants.map((item) => cleanJid(item.jid)).filter(Boolean)
+        const mentions = meta.participants
+          .map((item) => cleanJid(item?.jid ?? item?.phoneJid ?? ''))
+          .filter(Boolean)
+        if (mentions.length === 0) {
+          await ctx.reply('Tidak ada anggota yang bisa ditag.')
+          return
+        }
         const text = `${message}\n\n${mentions.map((jid) => `@${jid.split('@')[0]}`).join(' ')}`
         await ctx.send(text, { mentions })
       }

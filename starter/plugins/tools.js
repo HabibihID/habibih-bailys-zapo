@@ -1,6 +1,6 @@
 // Perintah utilitas: kalkulator, fetch, simpan media.
 import { definePlugin } from 'habibih-bailys-zapo'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, unlink } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { argsOf, pickText, truncate } from '../lib/helpers.js'
 
@@ -83,6 +83,29 @@ function extensionFor(media) {
   return '.bin'
 }
 
+/** Info media dari pesan yang di-quote, karena ctx.quoted tidak membawa field media. */
+function mediaFromMessage(message) {
+  if (!message || typeof message !== 'object') return null
+  const candidates = [
+    ['image', message.imageMessage],
+    ['video', message.videoMessage ?? message.ptvMessage],
+    ['audio', message.audioMessage],
+    ['document', message.documentMessage],
+    ['sticker', message.stickerMessage]
+  ]
+  for (const [type, media] of candidates) {
+    if (!media) continue
+    return {
+      type,
+      mimetype: media.mimetype,
+      caption: media.caption,
+      fileName: media.fileName,
+      sizeBytes: media.fileLength
+    }
+  }
+  return null
+}
+
 export default definePlugin({
   name: 'tools',
   version: '1.0.0',
@@ -143,31 +166,41 @@ export default definePlugin({
     {
       name: 'save',
       aliases: ['dl'],
-      description: 'Simpan media dari pesan yang di-reply',
-      usage: 'Reply media lalu ketik .save',
+      description: 'Simpan media dari pesan ini atau pesan yang di-reply',
+      usage: 'Reply media atau kirim media dengan caption .save',
       category: 'tools',
       cooldownMs: 2000,
       async handler(ctx) {
-        if (!ctx.media) {
-          await ctx.reply('Kirim atau forward media dengan caption .save')
+        const media = ctx.media ?? mediaFromMessage(ctx.quoted?.message)
+        const source = ctx.media ? ctx.event : ctx.quoted?.message
+        if (!media || !source) {
+          await ctx.reply('Kirim atau reply media, lalu ketik .save')
           return
         }
-        const media = ctx.media
+
         const dir = join(process.cwd(), 'downloads')
         await mkdir(dir, { recursive: true })
         const name = `media-${Date.now()}${extensionFor(media)}`
-        const saved = await ctx.download(join(dir, name))
-        await ctx.reply(`Tersimpan: ${saved}`)
+        const dest = join(dir, name)
+
+        try {
+          if (ctx.media) await ctx.download(dest)
+          else await ctx.client.message.downloadToFile(source, dest)
+          await ctx.reply(`Tersimpan: ${dest}`)
+        } catch (error) {
+          await unlink(dest).catch(() => {})
+          await ctx.reply(`Gagal menyimpan media: ${error instanceof Error ? error.message : 'unknown'}`)
+        }
       }
     },
     {
       name: 'media',
       aliases: ['mediainfo'],
-      description: 'Info media pada pesan',
+      description: 'Info media pada pesan atau pesan yang di-reply',
       category: 'tools',
       cooldownMs: 0,
       async handler(ctx) {
-        const media = ctx.quoted?.media ?? ctx.media
+        const media = ctx.media ?? mediaFromMessage(ctx.quoted?.message)
         if (!media) {
           await ctx.reply('Tidak ada media. Reply media lalu ketik .media')
           return

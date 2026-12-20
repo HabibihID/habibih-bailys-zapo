@@ -1,10 +1,36 @@
 // Guard global: mode privat/grup, allowlist, anti-link, anti-spam.
 // Middleware berjalan sebelum plugin dan perintah.
 
-import { isGroupJid, hasLink, cleanJid, phoneFromJid } from './helpers.js'
+import { digitsFromJid, isGroupJid, hasLink, cleanJid, phoneFromJid, validPhone } from './helpers.js'
 import { logger } from './logger.js'
 
 const spamState = new Map()
+
+let duplicateWarned = false
+
+/**
+ * Deteksi nama/alias perintah yang dipakai lebih dari sekali.
+ * Tidak menghentikan bot; cuma menulis peringatan jelas di log.
+ */
+function warnDuplicateCommands(instance) {
+  if (duplicateWarned) return
+  const commands = Array.isArray(instance?.commands) ? instance.commands : []
+  if (commands.length === 0) return
+  duplicateWarned = true
+  const seen = new Map()
+  const duplicates = new Set()
+  for (const command of commands) {
+    for (const key of [command?.name, ...(Array.isArray(command?.aliases) ? command.aliases : [])]) {
+      if (!key) continue
+      const token = String(key).toLowerCase()
+      if (seen.has(token)) duplicates.add(`${token} (${seen.get(token)} & ${command.name})`)
+      else seen.set(token, command?.name ?? token)
+    }
+  }
+  if (duplicates.size > 0) {
+    logger.warn('ada perintah/alias dobel', { duplicates: [...duplicates].join(', ') })
+  }
+}
 
 function allowed(list, values) {
   if (!Array.isArray(list) || list.length === 0) return true
@@ -13,10 +39,12 @@ function allowed(list, values) {
 }
 
 function isAllowedUser(settings, ctx) {
-  const candidates = [ctx.senderJid, ctx.senderAltJid, phoneFromJid(ctx.senderJid) ? ctx.senderJid : null]
+  const allowedUsers = Array.isArray(settings.allowedUsers) ? settings.allowedUsers : []
+  const candidates = [ctx.senderJid, ctx.senderAltJid]
     .filter(Boolean)
     .map(cleanJid)
-  for (const item of settings.allowedUsers) {
+    .filter(Boolean)
+  for (const item of allowedUsers) {
     const bare = cleanJid(String(item))
     if (candidates.includes(bare)) return true
     const phone = phoneFromJid(bare)
@@ -28,18 +56,51 @@ function isAllowedUser(settings, ctx) {
   return false
 }
 
+/** Nomor bot sendiri: dari settings, atau dari kredensial sesi kalau settings kosong. */
+function ownPhoneNumber(settings, ctx) {
+  const configured = validPhone(settings.phoneNumber)
+  if (configured) return configured
+  try {
+    for (const jid of ctx.bot?.getSelfJids?.() ?? []) {
+      const phone = phoneFromJid(jid)
+      if (phone) return phone
+    }
+  } catch {
+    // kredensial belum siap; biarkan kosong
+  }
+  return ''
+}
+
 export function createGuard(settings) {
-  const adminNumbers = new Set(
-    (settings.owner ?? []).flatMap((item) => {
-      const raw = String(item)
-      if (raw.includes('@')) return [cleanJid(raw)]
-      const digits = raw.replace(/\D+/g, '')
-      return digits ? [`${digits}@s.whatsapp.net`] : []
-    })
-  )
+  const features = settings.features ?? {}
 
   return async function guard(ctx, next) {
     try {
+      // Cek sekali saja, setelah semua plugin selesai dimuat.
+      warnDuplicateCommands(ctx.bot)
+
+      // Pesan sendiri hanya diproses di chat diri sendiri, biar balasan bot
+      // di chat lain tidak memicu perintah (anti-loop).
+      if (ctx.isFromMe) {
+        const ownPhone = ownPhoneNumber(settings, ctx)
+        const selfChat = !ctx.isGroup && !isGroupJid(ctx.chatJid) && ctx.isPrivate !== false
+        const chatPhone = digitsFromJid(ctx.chatJid) || digitsFromJid(ctx.senderAltJid ?? '')
+        logger.info('pesan sendiri masuk', {
+          chatJid: ctx.chatJid,
+          senderAltJid: ctx.senderAltJid ?? '-',
+          text: String(ctx.text ?? '').slice(0, 40)
+        })
+        if (!selfChat || !ownPhone || chatPhone !== ownPhone) return
+
+        // Di chat diri sendiri, pengirimnya ya nomor bot sendiri. Anggap owner
+        // hanya untuk context pesan ini, bukan untuk semua orang.
+        try {
+          ctx.isOwner = () => true
+        } catch {
+          // kalau properti tidak bisa ditimpa, lanjut saja
+        }
+      }
+
       const group = isGroupJid(ctx.chatJid) || ctx.isGroup
 
       // Mode bot
@@ -47,25 +108,22 @@ export function createGuard(settings) {
       if (settings.mode === 'group' && !group) return
 
       // Allowlist grup
-      if (group && settings.allowedGroups.length > 0 && !allowed(settings.allowedGroups, [ctx.chatJid])) {
+      const allowedGroups = Array.isArray(settings.allowedGroups) ? settings.allowedGroups : []
+      if (group && allowedGroups.length > 0 && !allowed(allowedGroups, [ctx.chatJid])) {
         if (settings.replyBlocked) await ctx.reply(settings.messages.blocked)
         return
       }
 
       // Allowlist user (owner selalu boleh)
+      const allowedUsers = Array.isArray(settings.allowedUsers) ? settings.allowedUsers : []
       const senderIsOwner = ctx.isOwner()
-      if (
-        !group &&
-        !senderIsOwner &&
-        settings.allowedUsers.length > 0 &&
-        !isAllowedUser(settings, ctx)
-      ) {
+      if (!group && !senderIsOwner && allowedUsers.length > 0 && !isAllowedUser(settings, ctx)) {
         if (settings.replyBlocked) await ctx.reply(settings.messages.blocked)
         return
       }
 
       // Anti-link (hanya grup, admin & owner dikecualikan)
-      if (settings.features.antiLink && group && !senderIsOwner) {
+      if (features.antiLink && group && !senderIsOwner) {
         const isAdmin = await ctx.isGroupAdmin().catch(() => false)
         if (!isAdmin && hasLink(ctx.text)) {
           await ctx.reply(settings.messages.antiLink).catch(() => {})
@@ -75,7 +133,7 @@ export function createGuard(settings) {
       }
 
       // Anti-spam sederhana (3 pesan / 5 detik)
-      if (settings.features.antiSpam) {
+      if (features.antiSpam) {
         const key = `${ctx.chatJid}:${ctx.senderJid}`
         const now = Date.now()
         const entry = spamState.get(key) ?? { count: 0, since: now, warned: false }
@@ -99,6 +157,7 @@ export function createGuard(settings) {
 
     } catch (error) {
       logger.error('guard gagal', { error: error instanceof Error ? error.message : String(error) })
+      return
     }
 
     // Jalankan handler tepat satu kali; error di handler tidak boleh mematikan bot.

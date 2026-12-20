@@ -57,6 +57,17 @@ Contoh lain yang sering diubah:
   allowedUsers: [],              // [] = semua nomor
   followChannel: true,           // ikut saluran WhatsApp resmi
 
+  menu: {
+    verifiedBadge: true,         // centang hiasan di samping nama bot
+    badge: '☑️',
+    ownerName: '',               // nama owner yang tampil di menu
+    showOwnerNumber: true,
+    mediaDir: './media',
+    mediaFile: '',               // kosong = cari media/menu.* otomatis
+    mediaMaxMB: 5,               // lebih besar dari ini -> menu teks
+    footer: ''
+  },
+
   features: {
     antiLink: false,
     antiSpam: false,
@@ -81,6 +92,10 @@ Semua opsi sudah diberi komentar penjelasan langsung di `settings.js`.
 
 Kalau `method: 'pairing'` tapi nomor bot belum diisi, bot memberi peringatan lalu memakai QR agar tidak crash.
 
+Nomor bot dan owner yang masih placeholder (mis. `628xxxxxxxxxx`) dianggap kosong. Kalau `phoneNumber` masih placeholder, menu dan `.owner` memakai nomor dari sesi yang sedang aktif (kalau sudah pernah login).
+
+Kalau kode pairing tidak muncul padahal QR sudah siap, starter punya fallback: saat event QR pertama dan sesi belum terdaftar, bot meminta kode sekali lewat `requestPairingCode` lalu mencetaknya dengan format `XXXX-XXXX`. Permintaan hanya sekali per proses supaya tidak kena limit/429. Kalau sesi sudah pernah tertaut, fallback tidak dijalankan.
+
 Sesi tersimpan di `.auth/state.sqlite`. Hapus file itu untuk login ulang.
 
 ## 3. Menjalankan
@@ -102,18 +117,38 @@ Tambahan: `allowedGroups`, `allowedUsers`, `replyBlocked`.
 
 ## 5. Fitur yang sudah ada
 
-- Perintah bawaan: `.ping`, `.menu`, `.owner`
+- Perintah inti (lokal, bukan menu bawaan library): `.menu` (alias `.help`, `.bantuan`), `.ping`, `.owner`
+- Menu custom: nama bot + centang hiasan, nomor bot, nomor owner, prefix, total perintah, uptime, daftar perintah per kategori
+- Menu gambar/video dari folder `media/` (bisa diganti tanpa edit kode)
 - Info: `.id`, `.groupid`, `.waktu`, `.runtime`
 - Grup: `.kick`, `.add`, `.promote`, `.demote`, `.link`, `.revoke`, `.open`, `.close`, `.welcome`, `.goodbye`, `.antilink`, `.groupinfo`
 - Owner: `.self`, `.broadcast`, `.leave`, `.say`, `.tagall`, `.stats`
-- Tools: `.calc`, `.fetch`, `.save` (kirim media dengan caption `.save`), `.media`
+- Tools: `.calc`, `.fetch`, `.save` (media atau reply media), `.media`
 - Fun: `.quote`, `.dadu`, `.koin`, `.pantun`, `.pilih`
 - Middleware: mode private/group, allowlist, anti-link, anti-spam
 - Welcome/goodbye otomatis (opsional)
 - Reconnect otomatis + banner terminal
 - Graceful shutdown saat `Ctrl+C` / `SIGTERM`
+- Peringatan di log kalau ada nama/alias perintah dobel (tidak menghentikan bot)
 
-## 6. Menambah plugin
+## 6. Ganti gambar / video menu
+
+Taruh file di folder `media/` dengan nama `menu`:
+
+- Gambar: `menu.jpg`, `menu.jpeg`, `menu.png`, `menu.webp`
+- Video: `menu.mp4`, `menu.mov`, `menu.mkv`, `menu.webm`
+
+Bot mencari file itu otomatis setiap `.menu` dipakai. Kalau mau nama lain, isi `settings.menu.mediaFile` (mis. `'menu-baru.mp4'` atau `'./media/menu-baru.mp4'`). File yang diganti tetap kebaca tanpa restart karena bot mengecek mtime + ukuran file.
+
+Batas ukuran file diatur di `settings.menu.mediaMaxMB` (default 5 MB). Kalau file lebih besar, menu otomatis dikirim sebagai teks supaya tidak lemot / ditolak WhatsApp.
+
+Kalau teks menu lebih panjang dari batas caption WhatsApp (±1024 karakter), caption hanya berisi info bot/owner, lalu daftar perintah lengkap dikirim sebagai pesan berikutnya. Daftar perintah tidak dipotong diam-diam.
+
+Kalau file tidak ada, rusak, atau gagal dikirim, bot otomatis mengirim menu teks. Bot tidak crash dan user tetap dapat menu.
+
+Centang di samping nama bot (`☑️`/`✔️`) hanya hiasan teks. Itu **bukan** verifikasi resmi dari WhatsApp/Meta. Bisa dimatikan lewat `settings.menu.verifiedBadge: false`.
+
+## 7. Menambah plugin
 
 Buat file baru di `plugins/`, contoh `plugins/halo.js`:
 
@@ -137,7 +172,7 @@ export default definePlugin({
 
 Plugin dimuat otomatis saat start. File yang diawali `_` atau `.` diabaikan.
 
-## 7. Tombol Native Flow
+## 8. Tombol Native Flow
 
 ```js
 await ctx.replyButtons({
@@ -152,7 +187,7 @@ await ctx.replyButtons({
 
 ID tombol yang sama dengan nama perintah akan otomatis menjalankan perintah tersebut.
 
-## 8. Deploy
+## 9. Deploy
 
 PM2:
 

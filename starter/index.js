@@ -6,20 +6,21 @@
 // ============================================================================
 
 import { resolve } from 'node:path'
-import { createBot, createBuiltinPlugin } from 'habibih-bailys-zapo'
+import { createBot } from 'habibih-bailys-zapo'
 import settings from './settings.js'
 import { attachEvents } from './lib/events.js'
 import { createGuard } from './lib/guard.js'
 import { logger } from './lib/logger.js'
-
-function normalizeNumber(input) {
-  const digits = String(input ?? '').replace(/\D+/g, '')
-  return digits.length >= 8 ? digits : ''
-}
+import { normalizeOwnerList, validPhone } from './lib/helpers.js'
 
 // Nomor untuk pairing: pakai login.phoneNumber, kalau kosong pakai phoneNumber.
-const requestedPairing = settings.login.method === 'pairing'
-const pairingNumber = normalizeNumber(settings.login.phoneNumber) || normalizeNumber(settings.phoneNumber)
+const requestedPairing = settings.login?.method === 'pairing'
+const pairingNumber = validPhone(settings.login?.phoneNumber) || validPhone(settings.phoneNumber)
+
+// Buang owner placeholder (mis. 628xxxxxxxxxx) supaya tidak jadi JID aneh.
+// Nomor bot sendiri tidak dimasukkan ke sini; guard yang menanganinya khusus
+// untuk pesan fromMe di chat diri sendiri.
+const ownerList = normalizeOwnerList(settings.owner)
 
 if (requestedPairing && !pairingNumber) {
   logger.warn(
@@ -30,7 +31,7 @@ if (requestedPairing && !pairingNumber) {
 
 const bot = createBot({
   botName: settings.botName,
-  owner: settings.owner,
+  owner: ownerList,
   defaultCountryCode: settings.defaultCountryCode,
   prefix: settings.prefix,
   allowWithoutPrefix: settings.allowWithoutPrefix,
@@ -41,8 +42,8 @@ const bot = createBot({
   pairing: requestedPairing && pairingNumber
     ? {
         phoneNumber: pairingNumber,
-        showQR: Boolean(settings.login.showQR),
-        showCode: settings.login.showCode !== false
+        showQR: Boolean(settings.login?.showQR),
+        showCode: settings.login?.showCode !== false
       }
     : {
         // Fallback ke QR: pastikan QR tetap ditampilkan walau showQR=false.
@@ -54,8 +55,9 @@ const bot = createBot({
   cooldownMs: Number.isFinite(settings.cooldownMs) ? settings.cooldownMs : 3000,
   autoReconnect: settings.autoReconnect,
   maxReconnectAttempts: settings.maxReconnectAttempts,
-  readReceipts: settings.readReceipts || settings.features.autoRead,
+  readReceipts: settings.readReceipts || settings.features?.autoRead,
   typingIndicator: settings.typingIndicator,
+  handleOwnMessages: settings.handleOwnMessages === true,
   onUnknownCommand: settings.onUnknownCommand,
   replyOnError: settings.replyOnError,
   followChannel: settings.followChannel
@@ -64,10 +66,7 @@ const bot = createBot({
 // Middleware global: mode private/group, allowlist, anti-link, anti-spam.
 bot.use(createGuard(settings))
 
-// Perintah bawaan: .ping, .menu, .owner
-bot.register(createBuiltinPlugin())
-
-// Plugin lokal (folder ./plugins)
+// Plugin lokal (folder ./plugins). Menu, ping, dan owner ada di plugins/menu.js.
 try {
   await bot.loadPlugins(resolve(settings.pluginsDir))
 } catch (error) {

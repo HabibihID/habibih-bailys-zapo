@@ -1,8 +1,8 @@
 // ============================================================================
 //  settings.js — CUKUP UBAH DI FILE INI
 // ----------------------------------------------------------------------------
-//  1. Isi BOT_NUMBER dengan nomor WhatsApp bot kamu (format 628xxx, tanpa +).
-//  2. Isi OWNER_NUMBER dengan nomor kamu.
+//  1. Isi phoneNumber dengan nomor WhatsApp bot kamu (format 628xxx, tanpa +).
+//  2. Isi owner dengan nomor kamu.
 //  3. Pilih metode login: 'pairing' (pakai kode) atau 'qr' (scan QR).
 //  4. Simpan, lalu jalankan: npm start
 //
@@ -20,7 +20,7 @@ const settings = {
    * Format: 62 + nomor tanpa 0 di depan, tanpa + dan tanpa spasi.
    * Contoh: 628123456789
    */
-  phoneNumber: '62xxxxxxxxxx',
+  phoneNumber: '628xxxxxxxxxx',
 
   /**
    * Nomor owner bot. Boleh lebih dari satu: ['628111', '628222'].
@@ -50,7 +50,45 @@ const settings = {
     phoneNumber: ''
   },
 
-  // ── 3. MODE KERJA ────────────────────────────────────────────────────────
+  // ── 3. MENU & MEDIA ──────────────────────────────────────────────────────
+
+  menu: {
+    /**
+     * Centang kecil di samping nama bot. Ini cuma hiasan teks, bukan
+     * verifikasi resmi dari WhatsApp/Meta. Set false kalau tidak mau.
+     */
+    verifiedBadge: true,
+
+    /** Karakter centangnya. Bisa diganti '✔️' atau dikosongkan. */
+    badge: '☑️',
+
+    /** Nama owner yang tampil di menu. Kosongkan kalau tidak perlu. */
+    ownerName: '',
+
+    /** false = nomor owner disembunyikan di menu. */
+    showOwnerNumber: true,
+
+    /** Folder tempat gambar/video menu. */
+    mediaDir: './media',
+
+    /**
+     * Nama file menu. Kosongkan = otomatis cari:
+     * media/menu.jpg | jpeg | png | webp | mp4 | mov | mkv | webm
+     * Boleh juga isi path relatif, mis. './media/menu.mp4'.
+     */
+    mediaFile: '',
+
+    /**
+     * Batas ukuran file menu (MB). Kalau lebih besar, menu otomatis dikirim
+     * sebagai teks. Video besar bikin lambat dan sering ditolak WhatsApp.
+     */
+    mediaMaxMB: 5,
+
+    /** Teks tambahan di bawah menu. Kosong = pakai catatan centang hiasan. */
+    footer: ''
+  },
+
+  // ── 4. MODE KERJA ────────────────────────────────────────────────────────
 
   /** 'private' = hanya chat pribadi | 'group' = hanya grup | 'both' = dua-duanya */
   mode: 'both',
@@ -70,7 +108,7 @@ const settings = {
   /** true = balas pesan dari yang diblokir/di luar daftar putih. */
   replyBlocked: false,
 
-  // ── 4. PERILAKU BOT ──────────────────────────────────────────────────────
+  // ── 5. PERILAKU BOT ──────────────────────────────────────────────────────
 
   /** Awalan perintah. Boleh lebih dari satu: ['.', '!'] */
   prefix: ['.'],
@@ -91,6 +129,9 @@ const settings = {
   /** Tampilkan status "sedang mengetik". */
   typingIndicator: true,
 
+  /** true = perintah dari chat diri sendiri (nomor bot) ikut diproses. */
+  handleOwnMessages: true,
+
   /** Kalau user mengetik perintah tak dikenal: 'reply' = balas, 'ignore' = diam. */
   onUnknownCommand: 'reply',
 
@@ -101,7 +142,7 @@ const settings = {
   silent: false,
   banner: true,
 
-  // ── 5. SESI (biarkan default) ────────────────────────────────────────────
+  // ── 6. SESI (biarkan default) ────────────────────────────────────────────
 
   /** ID sesi. Ganti kalau mau bot lain dengan sesi berbeda. */
   sessionId: 'default',
@@ -109,12 +150,12 @@ const settings = {
   /** Lokasi file sesi. Hapus file ini untuk login ulang. */
   authPath: './.auth/state.sqlite',
 
-  // ── 6. SALURAN WHATSAPP ──────────────────────────────────────────────────
+  // ── 7. SALURAN WHATSAPP ──────────────────────────────────────────────────
 
   /** true = ikut (follow) saluran WhatsApp resmi secara otomatis. */
   followChannel: true,
 
-  // ── 7. FITUR ─────────────────────────────────────────────────────────────
+  // ── 8. FITUR ─────────────────────────────────────────────────────────────
 
   features: {
     /** Hapus + tegur pesan berisi link di grup. */
@@ -129,7 +170,7 @@ const settings = {
     goodbye: false
   },
 
-  // ── 8. TEKS PESAN (bisa kamu ubah) ───────────────────────────────────────
+  // ── 9. TEKS PESAN (bisa kamu ubah) ───────────────────────────────────────
 
   messages: {
     welcome: 'Selamat datang, @user! 👋',
@@ -139,10 +180,53 @@ const settings = {
     blocked: 'Maaf, kamu tidak diizinkan memakai bot ini.'
   },
 
-  // ── 9. PLUGIN (biarkan default) ──────────────────────────────────────────
+  // ── 10. PLUGIN (biarkan default) ─────────────────────────────────────────
 
   /** Folder plugin lokal. Tambahkan file baru di ./plugins otomatis terbaca. */
   pluginsDir: './plugins'
+}
+
+// ── Rapi-rapi kecil ─────────────────────────────────────────────────────────
+// Biar salah tulis di atas tidak bikin bot crash, nilai aneh dirapikan di sini.
+
+if (!Array.isArray(settings.prefix) || settings.prefix.length === 0) {
+  settings.prefix = ['.']
+}
+settings.prefix = settings.prefix.filter((item) => typeof item === 'string' && item.length > 0)
+if (settings.prefix.length === 0) settings.prefix = ['.']
+
+if (!['private', 'group', 'both'].includes(settings.mode)) {
+  settings.mode = 'both'
+}
+
+if (!Number.isFinite(settings.cooldownMs) || settings.cooldownMs < 0) {
+  settings.cooldownMs = 3000
+}
+
+if (settings.login?.method !== 'pairing') {
+  settings.login.method = 'qr'
+}
+
+if (!Array.isArray(settings.owner)) {
+  settings.owner = settings.owner ? [settings.owner] : []
+}
+
+if (!Array.isArray(settings.allowedGroups)) settings.allowedGroups = []
+if (!Array.isArray(settings.allowedUsers)) settings.allowedUsers = []
+
+if (!settings.menu || typeof settings.menu !== 'object') {
+  settings.menu = {}
+}
+if (!Number.isFinite(Number(settings.menu.mediaMaxMB)) || Number(settings.menu.mediaMaxMB) <= 0) {
+  settings.menu.mediaMaxMB = 5
+}
+
+if (!settings.features || typeof settings.features !== 'object') {
+  settings.features = {}
+}
+
+if (!settings.messages || typeof settings.messages !== 'object') {
+  settings.messages = {}
 }
 
 export { settings }

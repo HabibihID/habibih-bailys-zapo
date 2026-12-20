@@ -26,8 +26,18 @@ export function cleanJid(jid) {
   if (!jid || typeof jid !== 'string') return ''
   const at = jid.indexOf('@')
   if (at === -1) return jid.trim()
+  // Awalan nomor (mis. "628xxx:3@s.whatsapp.net") dibuang, sisa user + server.
   const user = jid.slice(0, at).split(':')[0]
   return `${user}${jid.slice(at)}`.trim()
+}
+
+/** Nomor dari JID apapun: PN langsung, atau LID yang berformat angka. */
+export function digitsFromJid(jid) {
+  const bare = cleanJid(jid)
+  const at = bare.indexOf('@')
+  if (at === -1) return ''
+  const user = bare.slice(0, at)
+  return /^\d{6,}$/.test(user) ? user : ''
 }
 
 export function isGroupJid(jid) {
@@ -59,7 +69,8 @@ export function targetJid(ctx) {
     return cleanJid(ctx.mentionedJids[0])
   }
   if (ctx.quoted?.senderJid) return cleanJid(ctx.quoted.senderJid)
-  if (ctx.isGroup) return cleanJid(ctx.senderJid)
+  // Jangan pernah default ke pengirim sendiri. Perintah kick/promote/demote
+  // tanpa target harus minta target dulu, bukan mengenai diri sendiri.
   return ''
 }
 
@@ -96,4 +107,27 @@ export function normalizePhone(input, defaultCountryCode = '62') {
   const cc = String(defaultCountryCode ?? '62').replace(/\D+/g, '') || '62'
   if (digits.startsWith('0')) digits = `${cc}${digits.replace(/^0+/, '')}`
   return digits
+}
+
+/**
+ * Ambil nomor yang benar-benar bisa dipakai.
+ * Placeholder seperti "628xxxxxxxxxx" cuma menyisakan 3 digit, jadi dianggap kosong.
+ */
+export function validPhone(input, minLength = 8) {
+  const raw = String(input ?? '').trim()
+  // Placeholder seperti "628xxxxxxxxxx" atau "62xx" bukan nomor asli.
+  if (/x/i.test(raw)) return ''
+  const digits = raw.replace(/\D+/g, '')
+  return digits.length >= minLength ? digits : ''
+}
+
+/** Daftar owner yang valid dari string/array; entri placeholder dibuang. */
+export function normalizeOwnerList(owner) {
+  const list = Array.isArray(owner) ? owner : [owner]
+  const out = new Set()
+  for (const item of list) {
+    const digits = validPhone(item)
+    if (digits) out.add(digits)
+  }
+  return [...out]
 }
